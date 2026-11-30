@@ -375,14 +375,27 @@ function RenewalOutcomeBlock({
         ) : null
       }
     >
-      <div className="flex items-center justify-between gap-3 border-b pb-3">
-        <span className="text-muted-foreground text-sm">Outcome</span>
-        {current ? <RenewalOutcomeBadge outcome={current} /> : <span className="text-muted-foreground text-sm">Not recorded</span>}
-      </div>
-      {outcome?.renewal_outcome_reason ? <p className="text-sm whitespace-pre-wrap">{outcome.renewal_outcome_reason}</p> : null}
-      <p className="text-muted-foreground text-sm">
-        {when.length ? when.join(" · ") : "Renewed is recorded when the renewal contract starts; Lapsed when it ends with nothing renewing it."}
-      </p>
+      {/* No outcome yet: a dashed empty box, as the reminders beside it (30 Nov 2026). */}
+      {current ? (
+        <>
+          <div className="flex items-center justify-between gap-3 border-b pb-3">
+            <span className="text-muted-foreground text-sm">Outcome</span>
+            <RenewalOutcomeBadge outcome={current} />
+          </div>
+          {outcome?.renewal_outcome_reason ? <p className="text-sm whitespace-pre-wrap">{outcome.renewal_outcome_reason}</p> : null}
+          {when.length ? <p className="text-muted-foreground text-sm">{when.join(" · ")}</p> : null}
+        </>
+      ) : (
+        <>
+          <EmptyState
+            icon={<Flag />}
+            title="No outcome yet"
+            description={`Renewed is recorded when the renewal contract is activated; Lapsed when it ends with nothing renewing it.${canRecord ? " Under negotiation or Not renewed can be recorded with Record outcome." : ""}`}
+            className="rounded-lg border border-dashed p-6"
+          />
+          {when.length ? <p className="text-muted-foreground text-sm">{when.join(" · ")}</p> : null}
+        </>
+      )}
     </SectionCard>
   );
 }

@@ -50,6 +50,8 @@ export interface AmendmentsResponse {
   canRequest: boolean;
   canApprove: boolean;
   userId: string;
+  /** What a termination's refund is worked out from (30 Nov 2026). */
+  refundBasis?: { grandTotal: number; received: number; startDate: string; endDate: string } | null;
 }
 
 export interface AmendmentActionResult {
@@ -88,7 +90,8 @@ export const renewalsService = {
   },
   /** With decideNow, an AMC approver asks, approves and applies it in one step (DEV-417). */
   requestAmendment(contractId: string, body: AmendmentRequestBody & { decideNow?: boolean; validReason?: boolean }) {
-    return request<{ id: string }>(`${contractUrl(contractId)}/amendments`, { method: "POST", body: JSON.stringify(body) });
+    /* scheduledFor: approved in one step, applied on that day (a dated change for a later day, 30 Nov 2026). */
+    return request<{ id: string; applied?: boolean; scheduledFor?: string | null; submissionId?: string }>(`${contractUrl(contractId)}/amendments`, { method: "POST", body: JSON.stringify(body) });
   },
   amendmentAction(contractId: string, amendmentId: string, body: AmendmentActionBody) {
     return request<AmendmentActionResult>(`${contractUrl(contractId)}/amendments/${encodeURIComponent(amendmentId)}`, {

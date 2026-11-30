@@ -32,7 +32,7 @@ export const DAILY_JOB_PART_LABELS: Record<DailyJobPart, string> = {
   expiry_status: "Mark contracts past their end date as expired",
   expiry_notices: "Expiry notices to the owner, 60 and 30 days before the end",
   ppm_confirmations: "PPM confirmation to-dos, and the daily reminder until the client confirms",
-  renewal_follow_up: "Renewal to-dos and escalation, renewed and lapsed outcomes, scheduled terminations",
+  renewal_follow_up: "Renewal to-dos and escalation, renewed and lapsed outcomes, scheduled terminations, dated amendments (hold, resume, property, transfer) and holds ending",
   todo_escalations: "Escalate overdue AMC to-dos",
   enquiry_follow_ups: "Tell owners about enquiry follow-ups that are due",
   enquiry_idle: "Flag idle enquiries, then escalate them to management",

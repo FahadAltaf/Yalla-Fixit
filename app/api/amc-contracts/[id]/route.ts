@@ -21,7 +21,8 @@ import {
 } from "@/lib/server/amc/contract-access";
 import { usageStats } from "@/lib/server/amc/contract-operations";
 import { listSignatories } from "@/lib/server/amc/contract-lifecycle";
-import { scheduledEnding } from "@/lib/server/amc/amendments";
+import { applyDueAmendments, scheduledEnding } from "@/lib/server/amc/amendments";
+import { renewalProposalBlocks } from "@/lib/amc/renewal";
 import { setContractStatus } from "@/lib/server/amc/contract-state";
 import { cancelVisitsFrom } from "@/lib/server/amc/renewals";
 import { AWAITING_SIGNATURE, PRE_ACTIVATION, canSignInternally, type ContractStatus } from "@/lib/amc/contract-lifecycle";
@@ -42,6 +43,17 @@ export async function GET(_req: NextRequest, ctx: { params: Promise<{ id: string
     let loaded = await requireManagedContract(gate, id, "read");
     if (!loaded.ok) return loaded.response;
     const today = todayInDubai();
+    /*
+      A dated change whose day has come (a hold, resume, property change or
+      transfer), and a hold whose "until" has come (30 Nov 2026): carried
+      out on opening, as a scheduled ending is, so they never wait on the
+      daily job.
+    */
+    const due = await applyDueAmendments(gate.admin, await readAmcConfig(gate.admin), { contractId: id }).catch(() => null);
+    if (due && (due.applied || due.resumed)) {
+      loaded = await requireManagedContract(gate, id, "read");
+      if (!loaded.ok) return loaded.response;
+    }
     /*
       A scheduled ending (early termination, or a contract replaced by a new
       one), 24 Nov 2026. When its day has come it is carried out on opening,
@@ -75,10 +87,10 @@ export async function GET(_req: NextRequest, ctx: { params: Promise<{ id: string
         .maybeSingle(),
       gate.admin
         .from("amc_submissions")
-        .select("id")
+        .select("id, status")
         .eq("renewal_of_contract_id", id)
         .limit(1)
-        .maybeSingle<{ id: string }>(),
+        .maybeSingle<{ id: string; status: string }>(),
       gate.admin.from("amc_contracts").select("contract_settings_snapshot").eq("id", id).maybeSingle(),
       /* Phase 6: the signatories, in order. */
       listSignatories(gate.admin, id).catch(() => ({ signatories: [], migrated: false })),
@@ -153,7 +165,7 @@ export async function GET(_req: NextRequest, ctx: { params: Promise<{ id: string
         /* Correcting the record is allowed whatever the state, to whoever may correct. */
         canCorrect: canCorrectUsage(gate.actor, loaded.ownerId),
         canCancel: !endingSoon && gate.canApprove && contract.status === "active",
-        canRenew: !endingSoon && canOperateContract(gate.actor, loaded.ownerId) && contract.status !== "cancelled" && !contract.renewedByContractId && !renewalResult.data,
+        canRenew: !endingSoon && canOperateContract(gate.actor, loaded.ownerId) && contract.status !== "cancelled" && !contract.renewedByContractId && !renewalProposalBlocks(renewalResult.data?.status),
         /* Phase 8: the PPM schedule is changed by those who operate the contract, while it is active or on hold. */
         canSchedule: (contract.status === "active" || contract.status === "on_hold") && canOperateContract(gate.actor, loaded.ownerId),
         /* Phase 7 payments: Finance (AMC Payments) on any contract; the owner records what came in. */

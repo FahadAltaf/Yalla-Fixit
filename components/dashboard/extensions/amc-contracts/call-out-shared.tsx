@@ -665,7 +665,9 @@ export function ContractPicker({
 export interface ActionField {
   key: string;
   label: string;
-  type?: "text" | "textarea" | "date" | "datetime";
+  type?: "text" | "textarea" | "date" | "datetime" | "select";
+  /** The choices of a select. */
+  options?: ReadonlyArray<{ value: string; label: string }>;
   /** Fewer characters than this blocks the submit (0 or left out = optional). */
   minLength?: number;
   maxLength?: number;
@@ -739,6 +741,19 @@ export function ActionFormDialog({
               <Field key={f.key} id={id} label={label} hint={f.hint}>
                 {f.type === "textarea" ? (
                   <Textarea id={id} rows={3} maxLength={f.maxLength ?? 1000} placeholder={f.placeholder} value={value} onChange={(e) => set(e.target.value)} />
+                ) : f.type === "select" ? (
+                  <Select value={value} onValueChange={set}>
+                    <SelectTrigger id={id} className="w-full">
+                      <SelectValue placeholder={f.placeholder ?? "Choose"} />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {(f.options ?? []).map((o) => (
+                        <SelectItem key={o.value} value={o.value}>
+                          {o.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 ) : (
                   <Input
                     id={id}

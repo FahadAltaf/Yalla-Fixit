@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 
 import { canOperateContract } from "@/lib/amc/access";
 import { amendmentRequestSchema } from "@/lib/amc/amendments";
-import { amendmentDeciders, listAmendments, requestAmendment, requestAndApplyAmendment, scheduledEnding } from "@/lib/server/amc/amendments";
+import { amendmentDeciders, listAmendments, refundBasis, requestAmendment, requestAndApplyAmendment, scheduledEnding } from "@/lib/server/amc/amendments";
 import { readAmcConfig } from "@/lib/server/amc/config";
 import { contractErrorResponse, requireContractAccess, requireManagedContract } from "@/lib/server/amc/contract-access";
 
@@ -38,6 +38,8 @@ export async function GET(_req: NextRequest, ctx: { params: Promise<{ id: string
         canRequest: canOperateContract(gate.actor, managed.ownerId) && !(await scheduledEnding(gate.admin, id)),
         canApprove: gate.canApprove,
         userId: gate.userId,
+        /* How a termination's refund is worked out, shown when the reason is ticked as accepted (30 Nov 2026). */
+        refundBasis: await refundBasis(gate.admin, id).catch(() => null),
       },
       { headers: { "Cache-Control": "no-store" } },
     );

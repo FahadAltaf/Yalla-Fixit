@@ -391,7 +391,14 @@ export async function answerVisitConfirmation(
   await performVisitAction(
     admin,
     String(link.entity_id),
-    { action: "attempt", channel: (str(link.channel) ?? "whatsapp") as ClientLinkChannel, outcome: input.answer === "confirm" ? "confirmed" : "reschedule_requested", note: note.slice(0, 500) },
+    {
+      action: "attempt",
+      channel: (str(link.channel) ?? "whatsapp") as ClientLinkChannel,
+      outcome: input.answer === "confirm" ? "confirmed" : "reschedule_requested",
+      note: note.slice(0, 500),
+      /* The day as a date too (30 Nov 2026): the office moves the visit to it in one step. */
+      requestedDate: input.answer === "reschedule" ? (input.preferredDate ?? null) : null,
+    },
     { id: null, label: `${name} (client)` },
     config,
     () => true,

@@ -7,8 +7,7 @@ import { toast } from "sonner";
 import { DataRow, SectionCard, timeAgo } from "@/components/dashboard/shared/kaizen";
 import { ErrorState, ListSkeleton, SubmitButton, useConfirm } from "@/components/dashboard/shared/kaizen-states";
 import { Badge } from "@/components/ui/badge";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { cn } from "@/lib/utils";
 import { getActionDisplayName, getResourceDisplayName } from "@/components/dashboard/permissions/constants";
@@ -375,8 +374,9 @@ function RunDetailsDialog({ run, jobs, onClose }: { run: AmcJobRun | null; jobs:
               </div>
             </DialogHeader>
 
-            <div className="grid max-h-[65vh] gap-3 overflow-y-auto px-6 py-5">
-              <section className="overflow-hidden rounded-lg border">
+            {/* A column whose cards keep their height (30 Nov 2026): as a height-capped grid it squeezed each card to a sliver instead of scrolling. */}
+            <div className="flex max-h-[65vh] flex-col gap-3 overflow-y-auto px-6 py-5">
+              <section className="shrink-0 overflow-hidden rounded-lg border">
                 <header className="bg-muted/30 flex items-start gap-3 border-b px-4 py-3">
                   <span className="text-muted-foreground mt-0.5 shrink-0 [&_svg]:size-4">
                     <Users />
@@ -441,7 +441,7 @@ function RunDetailsDialog({ run, jobs, onClose }: { run: AmcJobRun | null; jobs:
                   const quiet = numbers.filter(([, n]) => n === 0);
                   const description = jobs.find((j) => j.key === key)?.label;
                   return (
-                    <section key={key} className="overflow-hidden rounded-lg border">
+                    <section key={key} className="shrink-0 overflow-hidden rounded-lg border">
                       <header className="bg-muted/30 flex items-start gap-3 border-b px-4 py-3">
                         <span className={cn("mt-0.5 shrink-0 [&_svg]:size-4", v.ok ? "text-success" : "text-danger")}>{v.ok ? <CheckCircle2 /> : <CircleAlert />}</span>
                         <div className="min-w-0 flex-1">
@@ -495,9 +495,6 @@ function RunDetailsDialog({ run, jobs, onClose }: { run: AmcJobRun | null; jobs:
               )}
             </div>
 
-            <DialogFooter className="m-0 rounded-none border-t px-6 py-4">
-              <Button onClick={onClose}>Close</Button>
-            </DialogFooter>
           </>
         ) : null}
       </DialogContent>

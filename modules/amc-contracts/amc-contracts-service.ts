@@ -217,7 +217,7 @@ export interface ContractDetail {
     lifecycle?: ContractView["lifecycle"];
   };
   /** Set while the contract runs to a fixed last day (early termination), 24 Nov 2026. */
-  ending?: { effectiveOn: string; noticeOn: string | null; refund: number | null } | null;
+  ending?: { effectiveOn: string; noticeOn: string | null; refund: number | null; replacedBy?: string | null } | null;
   /** Other live contracts on the property for the same days (29 Nov 2026). */
   overlaps?: Array<{ id: string; number: string; startDate: string; endDate: string; status: string }>;
   expiryLabel: string;

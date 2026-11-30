@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { FileSignature, Hammer, SquarePen, XCircle } from "lucide-react";
+import { CalendarClock, FileSignature, Hammer, KeyRound, SquarePen, Wrench, XCircle } from "lucide-react";
 
 import { SectionCard, StatCard, StatCardGrid } from "@/components/dashboard/shared/kaizen";
 import { ActionDialogContent, ErrorState, SectionSkeleton } from "@/components/dashboard/shared/kaizen-states";
@@ -31,6 +31,7 @@ import {
   WorkScheduleSection,
   useWorkActions,
   workLocked,
+  workSchedulable,
   workSourceLabel,
   type WorkWorking,
 } from "./additional-work-sections";
@@ -46,6 +47,7 @@ import { useAmcData } from "./use-amc-data";
 import { ChargeCard } from "./visit-charge";
 import { QuotationCard } from "./quotation-card";
 import { HistoryPanel } from "./visit-page";
+import { VisitEditMenu, requestEdit, useEditRequest, type VisitEditItem } from "./visit-edit-menu";
 import { slotLabel } from "./visit-status";
 
 /* The work's job sheet (18 Nov 2026): the planned visit's panel on the work's calls. */
@@ -131,6 +133,23 @@ export function AdditionalWorkPage({ id }: { id: string }) {
   const notFound = work.error && /not found/i.test(work.error);
 
   const tabs = WORK_TABS;
+
+  /* Edit (30 Nov 2026, the user): what can be changed on this work, each in its own tab and dialog. */
+  const goEdit = (t: Tab, key?: string) => {
+    setTab(t);
+    if (key) requestEdit(key);
+  };
+  const editItems: VisitEditItem[] = [];
+  if (w && data?.canEdit && !workLocked(w)) {
+    editItems.push({ key: "finding", label: "Finding, risk and trade", description: "What was found, how serious it is and who found it", icon: <Hammer className="size-4" />, onSelect: () => goEdit("overview", "aw-finding") });
+    if (workSchedulable(w)) {
+      editItems.push({ key: "crew", label: "Date, time and crew", description: "Plan or move the work, or change who goes", icon: <CalendarClock className="size-4" />, onSelect: () => goEdit("crew", "aw-crew") });
+    }
+    editItems.push(
+      { key: "access", label: "Access and passes", description: "The property's access rules and this work's pass", icon: <KeyRound className="size-4" />, onSelect: () => goEdit("access") },
+      { key: "services", label: "Services and price", description: "The quotation lines, payment and parties", icon: <Wrench className="size-4" />, onSelect: () => goEdit("services") },
+    );
+  }
   /* Old links: the finding on the overview, the quotation and parties under Services, the photos on the job sheet. */
   const wanted: Tab = tab === "finding" || tab === "client" ? "overview" : tab === "quotation" || tab === "parties" ? "services" : tab === "photos" ? "job_sheet" : tab;
   const shown: Tab = tabs.includes(wanted) ? wanted : "overview";
@@ -225,6 +244,7 @@ export function AdditionalWorkPage({ id }: { id: string }) {
                 </Link>
               </Button>
               {/* "Open visit" read as this work's own visit (27 Nov 2026): the visit or call out it was found on is the Found on link in the details. */}
+              <VisitEditMenu items={editItems} disabled={working !== null} />
               {actions.buttons}
               <span ref={setHeaderSlot} className="contents" />
               {/* Start visit at every status, as a call out's (19 Nov 2026): the dialog says what is missing, first the client's approval. */}
@@ -335,6 +355,8 @@ function WorkOverview({
   const crewCount = v ? v.crew.length : slot.technicianIds.length;
   const sheetState = sheet ? SHEET_STATE[sheet] : null;
   const canEditFinding = data.canEdit && !workLocked(w);
+  /* The header's Edit -> Finding, risk and trade (30 Nov 2026). */
+  useEditRequest("aw-finding", () => setEditing(true), canEditFinding);
 
   return (
     <>

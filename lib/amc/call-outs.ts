@@ -426,6 +426,16 @@ export const callOutActionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("cancel"), reason }).strict(),
   z.object({ action: z.literal("flag_misuse"), note: text(1000).min(3, "Say why the emergency line was misused") }).strict(),
   z.object({ action: z.literal("acknowledged") }).strict(),
+  /* Edit (30 Nov 2026): what the client reported and who to meet, corrected until the call out is closed or cancelled. */
+  z
+    .object({
+      action: z.literal("update_details"),
+      issue: text(2000).min(3, "Describe the issue"),
+      trade: trade.optional().nullable(),
+      onSiteContactName: optionalText(120),
+      onSiteContactPhone: optionalText(40),
+    })
+    .strict(),
   /* The acknowledgement by WhatsApp, email or copied text (17 Nov 2026); it then counts as sent. */
   z.object({ action: z.literal("send_acknowledgement"), channel: sendChannelSchema }).strict(),
 ]);
