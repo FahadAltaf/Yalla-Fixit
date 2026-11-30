@@ -52,6 +52,20 @@ const ALLOWED_FROM: Record<AmendmentKind, readonly string[]> = {
   cancellation: ["draft", "pending_client_signature", "pending_internal_signature", "signed", "pending_initial_payment"],
 };
 
+/*
+  Changes that happen on their date (30 Nov 2026, the user): a hold, a
+  resume, a property change and a transfer asked "from" a date used to
+  change the contract the moment they were applied. Dated later than today
+  they now wait, approved, and are applied on the day (on opening the
+  contract, or by the daily job). Today or earlier: at once, as before.
+*/
+export const DATED_KINDS: readonly AmendmentKind[] = ["hold", "resume", "property_change", "transfer"];
+
+/** True while a dated change waits for its day. */
+export function waitsForItsDay(kind: AmendmentKind, effectiveOn: string | null | undefined, today: string): boolean {
+  return DATED_KINDS.includes(kind) && Boolean(effectiveOn) && String(effectiveOn).slice(0, 10) > today;
+}
+
 export function amendmentProblem(kind: AmendmentKind, contractStatus: string): string | null {
   if (ALLOWED_FROM[kind].includes(contractStatus)) return null;
   return `${AMENDMENT_LABELS[kind]} cannot be asked for on a contract that is ${contractStatus.replace(/_/g, " ")}.`;
@@ -111,12 +125,15 @@ const party = z
   })
   .strict();
 
+const PICK_CLIENT = "Choose the new owner or tenant from the client list, or add them with +";
+
 export const amendmentRequestSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("scope_change"), reason, mode: z.enum(["add_services", "replace_contract"]), effectiveOn: isoDate }).strict(),
   z.object({ kind: z.literal("property_change"), reason, propertyId: uuid, effectiveOn: isoDate }).strict(),
   z.object({ kind: z.literal("hold"), reason, effectiveOn: isoDate, until: isoDate.optional().nullable() }).strict(),
   z.object({ kind: z.literal("resume"), reason, effectiveOn: isoDate }).strict(),
-  z.object({ kind: z.literal("transfer"), reason, effectiveOn: isoDate, to: party, clientId: uuid.optional().nullable() }).strict(),
+  /* The new owner or tenant is a client on file, picked or added (30 Nov 2026): they are put into Zoho FSM when it takes effect. */
+  z.object({ kind: z.literal("transfer"), reason, effectiveOn: isoDate, to: party, clientId: z.string({ error: PICK_CLIENT }).uuid(PICK_CLIENT) }).strict(),
   z.object({ kind: z.literal("early_termination"), reason, noticeOn: isoDate, effectiveOn: isoDate.optional().nullable() }).strict(),
   z.object({ kind: z.literal("cancellation"), reason }).strict(),
 ]);
@@ -128,6 +145,21 @@ export const amendmentActionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("reject"), comment: reason }).strict(),
   z.object({ action: z.literal("apply") }).strict(),
   z.object({ action: z.literal("withdraw") }).strict(),
+  /* 30 Nov 2026 (the user): an applied early termination taken back before its day, with the reason. */
+  z.object({ action: z.literal("undo"), comment: reason }).strict(),
+  /* 30 Nov 2026 (the user): its notice date, end date, refund and reason changed before its day. */
+  z
+    .object({
+      action: z.literal("change_termination"),
+      noticeOn: isoDate,
+      effectiveOn: isoDate.optional().nullable(),
+      validReason: z.boolean(),
+      reason,
+      comment: reason,
+    })
+    .strict(),
+  /* 30 Nov 2026 (the user): a visit the termination called off, planned again on a day before it ends. */
+  z.object({ action: z.literal("move_visit"), visitId: uuid, date: isoDate, insideLeadTime: z.boolean().optional() }).strict(),
 ]);
 export type AmendmentAction = z.infer<typeof amendmentActionSchema>;
 

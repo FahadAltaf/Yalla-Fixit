@@ -17,6 +17,8 @@ import {
   defaultAccessStatus,
   effectiveAccess,
   fitFor,
+  requestedDateOf,
+  requestedDayText,
   slotsOverlap,
   suggestCrew,
   tradeForService,
@@ -1256,7 +1258,8 @@ export interface VisitDetail extends BoardVisit {
   startedAt: string | null;
   passTypes: boolean;
   rule: { attemptCount: number; attemptIntervalDays: number; attemptChannels: string[] };
-  attempts: Array<{ id: string; attemptNo: number; channel: string; outcome: AttemptOutcome; note: string | null; attemptedAt: string; actorLabel: string | null }>;
+  /* requestedDate: the day the client asked for, on a reschedule_requested attempt (30 Nov 2026). */
+  attempts: Array<{ id: string; attemptNo: number; channel: string; outcome: AttemptOutcome; note: string | null; requestedDate: string | null; attemptedAt: string; actorLabel: string | null }>;
   attemptState: ReturnType<typeof attemptState>;
   technicians: Array<{ fsmId: string; name: string }>;
   ownerId: string | null;
@@ -1286,7 +1289,8 @@ export async function visitDetail(admin: Admin, visitId: string, config: AmcConf
     }
   }
   const [{ data: attempts, error }, techs] = await Promise.all([
-    admin.from("amc_visit_attempts").select("id, attempt_no, channel, outcome, note, attempted_at, actor_label").eq("visit_id", visitId).order("attempt_no"),
+    /* Every column: requested_date (20261130100000) is read where it exists, the note's day otherwise. */
+    admin.from("amc_visit_attempts").select("*").eq("visit_id", visitId).order("attempt_no"),
     technicianFacts(admin, false),
   ]);
   if (error) throw fail(error);
@@ -1296,6 +1300,7 @@ export async function visitDetail(admin: Admin, visitId: string, config: AmcConf
     channel: String(a.channel),
     outcome: a.outcome as AttemptOutcome,
     note: str(a.note),
+    requestedDate: a.outcome === "reschedule_requested" ? requestedDateOf({ requestedDate: str(a.requested_date), note: str(a.note) }) : null,
     attemptedAt: String(a.attempted_at),
     actorLabel: str(a.actor_label),
   }));
@@ -1396,17 +1401,21 @@ export async function performVisitAction(
     }
     return data;
   };
-  const logAttempt = async (channel: string, outcome: AttemptOutcome, note: string | null) => {
-    const { error } = await admin.from("amc_visit_attempts").insert({
-      visit_id: visitId,
-      attempt_no: await nextAttemptNo(admin, visitId),
-      channel,
-      outcome,
-      note,
-      actor_id: actor.id,
-      actor_label: actor.label,
-    });
-    if (error) throw fail(error);
+  const logAttempt = async (channel: string, outcome: AttemptOutcome, note: string | null, requestedDate: string | null = null) => {
+    const row = { visit_id: visitId, attempt_no: await nextAttemptNo(admin, visitId), channel, outcome, note, actor_id: actor.id, actor_label: actor.label };
+    if (!requestedDate) {
+      const { error } = await admin.from("amc_visit_attempts").insert(row);
+      if (error) throw fail(error);
+      return;
+    }
+    /* The day in the note too, as the client link writes it, so it reads the same before migration 20261130100000. */
+    const day = `preferably ${requestedDayText(requestedDate)}`;
+    const withDay = note?.includes(day) ? note : [day[0].toUpperCase() + day.slice(1), note].filter(Boolean).join(": ").slice(0, 500);
+    const { error } = await admin.from("amc_visit_attempts").insert({ ...row, note: withDay, requested_date: requestedDate });
+    if (!error) return;
+    if (error.code !== "PGRST204" && error.code !== "42703") throw fail(error);
+    const { error: again } = await admin.from("amc_visit_attempts").insert({ ...row, note: withDay });
+    if (again) throw fail(again);
   };
 
   switch (action.action) {
@@ -1472,7 +1481,7 @@ export async function performVisitAction(
       if (action.outcome === "message_sent") {
         throw new ContractError("A request is sent with Ask to confirm. Log a call or message and how it went.", 400);
       }
-      await logAttempt(action.channel, action.outcome, action.note);
+      await logAttempt(action.channel, action.outcome, action.note, action.outcome === "reschedule_requested" ? (action.requestedDate ?? null) : null);
       const changes: Row = { updated_at: nowIso };
       if (action.outcome === "confirmed") {
         Object.assign(changes, {

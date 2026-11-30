@@ -24,6 +24,8 @@ import {
   ATTEMPT_OUTCOME_LABELS,
   LOGGED_OUTCOMES,
   confirmationLabel,
+  openDateRequest,
+  requestedDayText,
   startProblems,
   type AttemptOutcome,
   type Trade,
@@ -40,6 +42,8 @@ import { formatContractDate, formatDateTime } from "./contract-status";
 import { CrewPicker, crewOptions, crewSummary, differsFromSuggested } from "./crew-picker";
 import { useBookingGuards } from "./booking-guards";
 import { ClientLinkButton } from "./client-link-button";
+import { useEditRequest } from "./visit-edit-menu";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
   CHANNEL_LABELS,
   CHANNELS,
@@ -97,19 +101,6 @@ function useRun({ setWorking }: Pick<VisitSectionProps, "setWorking">) {
       setWorking(null);
     }
   };
-}
-
-function Rows({ children }: { children: ReactNode }) {
-  return <dl className="divide-y text-sm">{children}</dl>;
-}
-
-function Row({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="flex items-center justify-between gap-4 py-2.5">
-      <dt className="text-muted-foreground shrink-0">{label}</dt>
-      <dd className="min-w-0 text-right font-medium">{children}</dd>
-    </div>
-  );
 }
 
 /* ------------------------------------------------------------------ */
@@ -262,19 +253,28 @@ const attemptColumns: ColumnDef<Attempt>[] = [
   { id: "by", header: "By", cell: ({ row }) => <IdentityCell title={row.original.actorLabel ?? "System"} /> },
 ];
 
-export function ConfirmationSection({ visit: v, canEdit, working, setWorking, changed }: VisitSectionProps) {
+export function ConfirmationSection({ visit: v, canEdit, working, setWorking, changed, onChangeDate }: VisitSectionProps & { onChangeDate?: (date: string | null) => void }) {
   const run = useRun({ setWorking });
   /* Asking the client to confirm: WhatsApp or email, as the contract allows (17 Nov 2026). */
   const [requesting, setRequesting] = useState(false);
   const [logging, setLogging] = useState(false);
+  /* The header's Edit -> Client answer (30 Nov 2026). */
+  useEditRequest("ppm-client", () => setLogging(true), canEdit);
+  /*
+    The client asked for another date and the visit is not on it yet (30 Nov
+    2026, the user): the day they asked for, and one step to move it there.
+  */
+  const dateRequest = openDateRequest(v.attempts, v.scheduledStart ? slotDate(v.scheduledStart) : null);
   const { dialog: confirmDialog } = useConfirm();
   const [channel, setChannel] = useState<Channel>("call");
   const [outcome, setOutcome] = useState<AttemptOutcome>("no_answer");
   const [note, setNote] = useState("");
-  const ids = { channel: useId(), outcome: useId(), note: useId() };
+  const [requestedDate, setRequestedDate] = useState("");
+  const ids = { channel: useId(), outcome: useId(), note: useId(), requested: useId() };
 
   const state = v.clientConfirmation as ConfirmationState | null;
   const { rule, attemptState: tries } = v;
+  const last = v.attempts.at(-1) ?? null;
   /*
     The contract's rule is for Ask to confirm (23 Nov 2026, the user): its
     channels, count and spacing. Log an attempt records any call or
@@ -293,9 +293,16 @@ export function ConfirmationSection({ visit: v, canEdit, working, setWorking, ch
     void run(
       "attempt",
       async () => {
-        await visitsService.visitAction(v.id, { action: "attempt", channel: attemptChannel, outcome, note: note.trim() || null });
+        await visitsService.visitAction(v.id, {
+          action: "attempt",
+          channel: attemptChannel,
+          outcome,
+          note: note.trim() || null,
+          requestedDate: outcome === "reschedule_requested" && isIsoDate(requestedDate) ? requestedDate : null,
+        });
         toast.success("Attempt logged");
         setNote("");
+        setRequestedDate("");
         setLogging(false);
         await changed();
       },
@@ -324,31 +331,67 @@ export function ConfirmationSection({ visit: v, canEdit, working, setWorking, ch
           ) : null
         }
       >
-        <Rows>
-          <Row label="Status">
-            <Badge variant="secondary" className={`border-0 font-medium ${state ? CONFIRMATION_TONE[state] : "bg-mist text-ink-soft"}`}>
-              {confirmationLabel(state, v.attempts)}
-            </Badge>
-          </Row>
-          {v.confirmedAt ? (
-            <Row label="Confirmed">
-              {formatDateTime(v.confirmedAt)}
-              {v.confirmationChannel ? ` by ${channelLabel(v.confirmationChannel)}` : ""}
-            </Row>
-          ) : null}
-          {v.confirmationNote ? <Row label="Note">{v.confirmationNote}</Row> : null}
-          <Row label="Requests sent">
-            {tries.tried} of {rule.attemptCount}
-            {tries.exhausted ? <span className="text-danger"> · used up</span> : null}
-          </Row>
-          {tries.nextAllowedAt ? <Row label="Next request from">{formatDateTime(tries.nextAllowedAt)}</Row> : null}
-          <Row label="The rule">
-            <span className="font-normal">
-              Ask to confirm: up to {rule.attemptCount}, {rule.attemptIntervalDays} {rule.attemptIntervalDays === 1 ? "day" : "days"} apart, by{" "}
-              {sendChannels.map(channelLabel).join(", ")}. Logged calls and messages are not counted.
-            </span>
-          </Row>
-        </Rows>
+        {dateRequest ? (
+          <Alert variant="warning">
+            <CalendarClock className="text-warning" />
+            <AlertTitle>The client asked for another date{dateRequest.date ? `: ${requestedDayText(dateRequest.date)}` : ""}</AlertTitle>
+            <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
+              <span>
+                Asked {formatDateTime(dateRequest.at)}. Move the visit to {dateRequest.date ? "that day" : "the day agreed with them"}; the crew is checked for the new time.
+              </span>
+              {canEdit && onChangeDate ? (
+                <Button size="sm" variant="outline" disabled={working !== null} onClick={() => onChangeDate(dateRequest.date)}>
+                  <CalendarCheck className="size-4" />
+                  {dateRequest.date ? `Move to ${formatContractDate(dateRequest.date)}` : "Change the date"}
+                </Button>
+              ) : null}
+            </AlertDescription>
+          </Alert>
+        ) : null}
+        {/* Tiles, as Crew & time and the call out read (30 Nov 2026, the user), not label-and-value lines across the width. */}
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <FactTile
+            icon={<MessageCircle />}
+            label="Status"
+            value={
+              <Badge variant="secondary" className={`border-0 font-medium ${state ? CONFIRMATION_TONE[state] : "bg-mist text-ink-soft"}`}>
+                {confirmationLabel(state, v.attempts)}
+              </Badge>
+            }
+            sub={dateRequest?.date ? `Asked for ${requestedDayText(dateRequest.date)}` : v.scheduledStart ? `For ${slotLabel(v.scheduledStart, v.scheduledEnd)}` : "No time set yet"}
+          />
+          <FactTile
+            icon={<CheckCircle2 />}
+            label="Confirmed"
+            value={v.confirmedAt ? formatDateTime(v.confirmedAt) : null}
+            sub={v.confirmedAt && v.confirmationChannel ? `By ${channelLabel(v.confirmationChannel)}` : null}
+            empty="Not yet"
+          />
+          <FactTile
+            icon={<Send />}
+            label="Requests sent"
+            value={`${tries.tried} of ${rule.attemptCount}`}
+            sub={tries.exhausted ? "All used up" : tries.nextAllowedAt ? `Next from ${formatDateTime(tries.nextAllowedAt)}` : "Ask to confirm can go now"}
+            tone={tries.exhausted ? "warning" : undefined}
+          />
+          <FactTile
+            icon={<PhoneCall />}
+            label="Last contact"
+            value={last ? formatDateTime(last.attemptedAt) : null}
+            sub={last ? `${channelLabel(last.channel)} · ${ATTEMPT_OUTCOME_LABELS[last.outcome]}` : null}
+            empty="Not contacted yet"
+          />
+        </div>
+        {v.confirmationNote ? (
+          <div className="grid gap-2">
+            <p className="text-muted-foreground text-xs font-semibold tracking-wide uppercase">Note</p>
+            <p className="bg-muted/30 rounded-lg border px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap">{v.confirmationNote}</p>
+          </div>
+        ) : null}
+        <p className="text-muted-foreground text-xs">
+          The rule: Ask to confirm up to {rule.attemptCount} times, {rule.attemptIntervalDays} {rule.attemptIntervalDays === 1 ? "day" : "days"} apart, by{" "}
+          {sendChannels.map(channelLabel).join(", ")}. Logged calls and messages are not counted.
+        </p>
       </Panel>
 
       <SendDialog
@@ -427,6 +470,12 @@ export function ConfirmationSection({ visit: v, canEdit, working, setWorking, ch
             </Select>
           </Field>
         </div>
+        {/* The day they asked for (30 Nov 2026): Move to it from the Client tab, the crew checked for it. */}
+        {outcome === "reschedule_requested" ? (
+          <Field id={ids.requested} label="Date the client asked for (optional)" hint="Leave it empty when they did not name a day.">
+            <DateSelect id={ids.requested} value={requestedDate} onChange={setRequestedDate} />
+          </Field>
+        ) : null}
         <Field id={ids.note} label="Note (optional)">
           <Textarea id={ids.note} rows={3} value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} />
         </Field>
@@ -832,6 +881,19 @@ export function AssignmentSection({ visit: v, canEdit, working, setWorking, chan
   const ids = { date: useId(), time: useId(), duration: useId(), reason: useId(), override: useId() };
 
   const plannable = PLANNABLE_STATUSES.includes(v.status);
+  /* The header's Edit -> Date, time and crew, and the Client tab's Change the date (30 Nov 2026). */
+  useEditRequest(
+    "ppm-crew",
+    (p) => {
+      /* The client's day, from the Client tab's Move to (30 Nov 2026): the dialog opens on it, the reason said. */
+      if (p.date && isIsoDate(p.date)) {
+        setDate(p.date);
+        if (p.reason) setReason((cur) => cur || p.reason || "");
+      }
+      setEditing(true);
+    },
+    canEdit && plannable,
+  );
   const minutes = Number(duration);
   const validSlot = isIsoDate(date) && isTime(time) && Number.isInteger(minutes) && minutes >= 15 && minutes <= 1440;
   const slotKey = `${date}|${time}|${minutes}`;

@@ -21,6 +21,7 @@ import {
   newReminders,
   planRenewalReminders,
   renewalBlockedReason,
+  renewalProposalBlocks,
 } from "@/lib/amc/renewal";
 import { recordAmcAudit } from "@/lib/server/amc/audit";
 import { readNotificationSettings } from "@/lib/server/amc/notifications";
@@ -566,7 +567,7 @@ export async function renewalOverview(admin: Admin, contractId: string, escalati
   const blockedReason = renewalBlockedReason({
     status: contract.status,
     renewedByContractId: contract.renewedByContractId,
-    hasRenewalProposal: Boolean(renewalProposal),
+    hasRenewalProposal: renewalProposalBlocks(renewalProposal?.status),
   });
 
   let preview: RenewalOverview["preview"] = null;
@@ -587,6 +588,7 @@ export async function renewalOverview(admin: Admin, contractId: string, escalati
       },
       offered.map((s) => s.id),
       escalationPercent,
+      todayInDubai(),
     );
     const priced = priceSubmission({
       services: draft.services,

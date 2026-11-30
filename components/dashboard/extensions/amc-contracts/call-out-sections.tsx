@@ -16,6 +16,7 @@ import { TruncatedText } from "@/components/ui/truncated-text";
 import DateSelect from "@/components/ui/date-select";
 import TimeSelect from "@/components/ui/time-select";
 import { canMoveCallOut } from "@/lib/amc/call-outs";
+import { TRADES, TRADE_LABELS } from "@/lib/amc/client-profile";
 import { additionalWorkPageHref } from "@/lib/amc/field-visits";
 import { todayInDubai } from "@/lib/amc/contracts";
 import {
@@ -49,6 +50,7 @@ import { useDialog } from "./profile/use-dialog";
 import { RaiseAdditionalWorkDialog } from "./raise-additional-work-dialog";
 import { slotDate, slotLabel, slotTime } from "./visit-status";
 import { useLeadTimeConfirm } from "./lead-time-confirm";
+import { useEditRequest } from "./visit-edit-menu";
 
 export type CallOutWorking = "suggest" | "schedule" | "attend" | "record" | null;
 
@@ -129,6 +131,52 @@ export function useCallOutActions(data: CallOutData | null, changed: () => Promi
   return { buttons, dialog: actionForm.dialog };
 }
 
+/** Whether the call out's own details (issue, trade, on-site contact) can still be changed. */
+export function canEditCallOutDetails(data: CallOutData | null): boolean {
+  const c = data?.callOut;
+  return Boolean(c && data?.canEdit && c.status !== "closed" && c.status !== "cancelled");
+}
+
+/**
+ * Edit -> Call out details (30 Nov 2026, the user): what the client
+ * reported, the trade and who to meet on site, corrected until the call out
+ * is closed or cancelled. The priority and coverage stay as logged: they
+ * decided the deadline and the allowance.
+ */
+export function useCallOutDetailsEdit(data: CallOutData | null, changed: () => Promise<void>) {
+  const actionForm = useActionForm();
+  const c = data?.callOut ?? null;
+  const can = canEditCallOutDetails(data);
+  const open = () => {
+    if (!c || !can) return;
+    actionForm.ask({
+      title: `Edit call out ${c.callOutNo}`,
+      description: "What the client reported and who the crew meets on site. The priority and coverage stay as logged.",
+      fields: [
+        { key: "issue", label: "Reported issue", type: "textarea", minLength: 3, maxLength: 2000, initial: c.issue ?? "" },
+        { key: "trade", label: "Trade", type: "select", options: TRADES.map((t) => ({ value: t, label: TRADE_LABELS[t] })), initial: c.trade ?? "", placeholder: "Choose the trade" },
+        { key: "onSiteContactName", label: "On-site contact", maxLength: 120, initial: c.onSiteContactName ?? "", placeholder: "Who meets the crew" },
+        { key: "onSiteContactPhone", label: "On-site phone", maxLength: 40, initial: c.onSiteContactPhone ?? "", placeholder: "+971 50 123 4567" },
+      ],
+      confirmText: "Save changes",
+      icon: <Save className="size-4" />,
+      submit: async (v) => {
+        await callOutsService.action(c.id, {
+          action: "update_details",
+          issue: v.issue,
+          trade: (v.trade || null) as (typeof TRADES)[number] | null,
+          onSiteContactName: v.onSiteContactName || null,
+          onSiteContactPhone: v.onSiteContactPhone || null,
+        });
+        toast.success(`Call out ${c.callOutNo} updated`);
+        await changed();
+      },
+    });
+  };
+  useEditRequest("call-out-details", open, can);
+  return { can, open, dialog: actionForm.dialog };
+}
+
 /**
  * Raising additional work from the call out (a dialog), and opening one:
  * its own page (AMC -> Additional work -> the work), where a work just
@@ -200,6 +248,8 @@ export function CallOutCrewSection({ data, working, setWorking, changed }: PageS
   const technicianName = useTechnicianName();
   const [open, setOpen] = useState<"schedule" | null>(null);
   const canSchedule = data.canEdit && canMoveCallOut(c.status, "scheduled");
+  /* The header's Edit -> Date, time and crew (30 Nov 2026). */
+  useEditRequest("call-out-crew", () => setOpen("schedule"), canSchedule);
   const due = c.attendDueAt ?? c.scheduleDueAt;
   return (
     <>

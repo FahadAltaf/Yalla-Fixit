@@ -134,9 +134,11 @@ test("what the amendment routes accept", () => {
   assert.equal(amendmentRequestSchema.safeParse({ kind: "hold", reason: "Owner abroad", effectiveOn: "2026-12-01" }).success, true);
   assert.equal(amendmentRequestSchema.safeParse({ kind: "hold", reason: "", effectiveOn: "2026-12-01" }).success, false, "a reason");
   assert.equal(
-    amendmentRequestSchema.safeParse({ kind: "transfer", reason: "Sold", effectiveOn: "2026-12-01", to: { customerName: "New owner", role: "owner" } }).success,
+    amendmentRequestSchema.safeParse({ kind: "transfer", reason: "Sold", effectiveOn: "2026-12-01", to: { customerName: "New owner", role: "owner" }, clientId: "7b1f3c2a-4d5e-4f60-8a71-92b3c4d5e6f7" }).success,
     true,
   );
+  /* 30 Nov 2026: the new owner or tenant is a client on file, picked or added. */
+  assert.equal(amendmentRequestSchema.safeParse({ kind: "transfer", reason: "Sold", effectiveOn: "2026-12-01", to: { customerName: "New owner", role: "owner" } }).success, false);
   assert.equal(amendmentRequestSchema.safeParse({ kind: "scope_change", reason: "More units", mode: "extend", effectiveOn: "2026-12-01" }).success, false);
   assert.equal(amendmentActionSchema.safeParse({ action: "reject", comment: "" }).success, false, "a rejection says why");
   assert.equal(amendmentActionSchema.safeParse({ action: "approve", validReason: true }).success, true);

@@ -48,6 +48,7 @@ import { TechnicianSelect, useTechnicianName } from "./people-pickers";
 import { PartiesEditor, partiesInput, partiesProblem, partyDrafts, type PartyDrafts } from "./raise-additional-work-dialog";
 import { slotDate, slotLabel, slotTime } from "./visit-status";
 import { useLeadTimeConfirm } from "./lead-time-confirm";
+import { useEditRequest } from "./visit-edit-menu";
 
 /*
   One additional work (Phase 11: DEV-407), as sections of its page
@@ -78,6 +79,10 @@ export const workSourceLabel = (w: Pick<AdditionalWorkRecord, "source" | "visitN
 
 /** Paid or rejected work is kept as it is. */
 export const workLocked = (w: Pick<AdditionalWorkRecord, "status">) => w.status === "paid" || w.status === "rejected";
+
+/** Whether the work's day, time and crew can be set or moved: before approval too, as a call out once logged (19 Nov 2026). */
+export const workSchedulable = (w: Pick<AdditionalWorkRecord, "status">) =>
+  w.status === "identified" || w.status === "quotation_prepared" || w.status === "shared" || canMoveWork(w.status, "scheduled");
 
 /** One action at a time: a failure is a toast, the form stays as it was. */
 function useRun(setWorking: (w: WorkWorking) => void) {
@@ -737,7 +742,9 @@ export function WorkScheduleSection({ data, working, setWorking, changed }: Work
 
   /* Before approval too (19 Nov 2026), as a call out once logged: planned now, scheduled when the client approves. */
   const beforeApproval = w.status === "identified" || w.status === "quotation_prepared" || w.status === "shared";
-  const can = canEdit && (beforeApproval || canMoveWork(w.status, "scheduled"));
+  const can = canEdit && workSchedulable(w);
+  /* The header's Edit -> Date, time and crew (30 Nov 2026). */
+  useEditRequest("aw-crew", () => setEditing(true), can);
   const minutes = Number(duration);
   const validSlot = isIsoDate(date) && isTime(time) && Number.isInteger(minutes) && minutes >= 15 && minutes <= 1440;
   const slotKey = `${date}|${time}|${minutes}`;

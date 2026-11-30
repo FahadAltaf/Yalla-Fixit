@@ -11,6 +11,7 @@ import { runVisitSweep } from "@/lib/server/amc/visits";
 import { runJobSheetSweep } from "@/lib/server/amc/job-sheets";
 import { runCallOutSweep } from "@/lib/server/amc/call-outs";
 import { runRenewalSweep } from "@/lib/server/amc/renewals";
+import { applyDueAmendments } from "@/lib/server/amc/amendments";
 import { runExpiryReminderSweep } from "@/lib/server/amc/reminders";
 import { escalateDueAmcTodos } from "@/lib/server/amc/todos";
 import { renewalParts, scheduledJobs, visitParts, type DailyJobPart } from "@/lib/amc/daily-jobs";
@@ -101,8 +102,12 @@ export const AMC_JOBS: AmcJob[] = [
   },
   {
     key: "renewals",
-    label: "Expiry notices (60 and 30 days), renewal reminders and to-dos, idle escalation, renewed and lapsed outcomes, scheduled terminations",
-    run: async ({ admin, config, now, parts }) => ({ ...(await runRenewalSweep(admin, config, now, renewalParts(parts))) }),
+    label: "Expiry notices (60 and 30 days), renewal reminders and to-dos, idle escalation, renewed and lapsed outcomes, scheduled terminations, dated amendments and holds ending",
+    run: async ({ admin, config, now, parts }) => ({
+      ...(await runRenewalSweep(admin, config, now, renewalParts(parts))),
+      /* 30 Nov 2026: holds, resumes, property changes and transfers on their date; holds ending on their "until". */
+      ...(renewalParts(parts).followUp ? { amendments: await applyDueAmendments(admin, config) } : {}),
+    }),
   },
   {
     key: "expiry_reminders",

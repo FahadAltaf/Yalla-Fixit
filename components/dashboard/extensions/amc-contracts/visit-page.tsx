@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { CalendarClock, ClipboardList, FileSignature, FileText, FileWarning, History, ListChecks, MessageCircle, PhoneCall, ShieldCheck, UserRound, Wrench } from "lucide-react";
+import { Building2, CalendarClock, ClipboardList, FileSignature, FileText, FileWarning, History, KeyRound, ListChecks, MessageCircle, PhoneCall, ShieldCheck, SquarePen, UserRound, Users, Wrench } from "lucide-react";
 
 import { SectionCard, StatCard, StatCardGrid, SubHeading } from "@/components/dashboard/shared/kaizen";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -15,10 +15,11 @@ import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { TRADE_LABELS } from "@/lib/amc/client-profile";
-import { CALL_OUT_PRIORITY_LABELS } from "@/lib/amc/call-outs";
+import { CALL_OUT_PRIORITY_LABELS, canMoveCallOut } from "@/lib/amc/call-outs";
+import { PLANNABLE_STATUSES } from "@/lib/amc/ppm";
 import { FIELD_VISIT_KIND_LABELS, FIELD_VISIT_STAGE_LABELS, fieldVisitHref, type FieldVisitStage } from "@/lib/amc/field-visits";
 import { amcRefresh } from "@/lib/amc/http-cache";
-import { ACCESS_STATUS_LABELS, confirmationLabel } from "@/lib/amc/visits";
+import { ACCESS_STATUS_LABELS, confirmationLabel, openDateRequest, requestedDayText } from "@/lib/amc/visits";
 import { cn } from "@/lib/utils";
 import { callOutsService } from "@/modules/amc-contracts/call-outs-service";
 import { fieldVisitsService, type FieldVisitHistoryItem, type FieldVisitRow } from "@/modules/amc-contracts/field-visits-service";
@@ -29,13 +30,13 @@ import {
   CallOutFindingsSection,
   CallOutNotices,
   useCallOutActions,
+  useCallOutDetailsEdit,
   useCallOutWorkDialogs,
   type CallOutWorking,
 } from "./call-out-sections";
 import { FactTile, HeaderActionsSlot, PanelSurface, shortDateTime } from "./call-out-shared";
 import { formatContractDate } from "./contract-status";
 import { DetailBodySkeleton, DetailHeaderCard, DetailHeaderSkeleton, DetailToolbar, shortPlace } from "./detail-header";
-import { DetailList } from "./enquiries/enquiry-ui";
 import { JobSheetPanel } from "./job-sheet-panel";
 import { fieldJobSheetCalls } from "@/modules/amc-contracts/job-sheets-service";
 
@@ -45,10 +46,11 @@ import { HistoryCard, type HistoryEntry } from "./history-card";
 import { useUrlTab } from "./profile/use-url-tab";
 import { useAmcData } from "./use-amc-data";
 import { AccessSection, AssignmentSection, ConfirmationSection, StartVisitAction, type VisitWorking } from "./visit-sections";
-import { channelLabel, slotLabel } from "./visit-status";
+import { channelLabel, slotDate, slotLabel } from "./visit-status";
 import { FieldStartAction, FieldWorkAccessCard, useFieldWork } from "./field-work-panels";
 import { ChargeCard } from "./visit-charge";
 import { QuotationCard } from "./quotation-card";
+import { VisitEditMenu, requestEdit, type EditRequestPayload, type VisitEditItem } from "./visit-edit-menu";
 
 const TABS = ["overview", "crew", "client", "access", "services", "job_sheet", "findings", "photos", "works", "history"] as const;
 type Tab = (typeof TABS)[number];
@@ -85,7 +87,6 @@ const STAGE_TONES: Record<FieldVisitStage, string> = {
 };
 
 
-const muted = (text: string) => <span className="text-muted-foreground">{text}</span>;
 
 /** Text as separate items: one per line, without the bullet, dash or number it started with. */
 function textLines(text: string): string[] {
@@ -264,6 +265,7 @@ export function VisitPage({ id }: { id: string }) {
 
   const callOutActions = useCallOutActions(callOut.data, changed, busy, Boolean(fieldWork.data?.startedAt));
   const works = useCallOutWorkDialogs(callOut.data);
+  const detailsEdit = useCallOutDetailsEdit(callOut.data, changed);
 
   /* The call out's old Findings record (before the job sheet, 18 Nov 2026) shows only when one was kept, read only. */
   /* A call out started by the office is recorded on its job sheet; only one from before that keeps its Findings. */
@@ -303,6 +305,44 @@ export function VisitPage({ id }: { id: string }) {
     );
 
   const ppmProps = (d: PpmData) => ({ visit: d.visit, canEdit: d.canEdit, working: visitWorking, setWorking: setVisitWorking, changed });
+
+  /*
+    Edit (30 Nov 2026, the user): one button listing what can be changed on
+    this visit. Each item opens the tab that holds it and that section's own
+    dialog, so the client's other date is changed where the crew is checked.
+  */
+  const goEdit = (t: Tab, key?: string, payload?: EditRequestPayload) => {
+    setTab(t);
+    if (key) requestEdit(key, payload);
+  };
+  /* The client's other date opens the crew and time dialog on that day, the reason said (30 Nov 2026). */
+  const toClientDate = (date: string | null): EditRequestPayload => (date ? { date, reason: `The client asked for ${requestedDayText(date)}` } : {});
+  const ppmDateRequest = ppm.data ? openDateRequest(ppm.data.visit.attempts, ppm.data.visit.scheduledStart ? slotDate(ppm.data.visit.scheduledStart) : null) : null;
+  const editItems: VisitEditItem[] = [];
+  if (kind === "ppm" && ppm.data?.canEdit) {
+    if (PLANNABLE_STATUSES.includes(ppm.data.visit.status)) {
+      editItems.push(
+        { key: "crew", label: "Date, time and crew", description: "Move the visit to another day, or change who goes", icon: <CalendarClock className="size-4" />, onSelect: () => goEdit("crew", "ppm-crew", toClientDate(ppmDateRequest?.date ?? null)) },
+        { key: "client", label: "Client answer", description: "Log what the client said: confirmed, another date, declined", icon: <MessageCircle className="size-4" />, onSelect: () => goEdit("client", "ppm-client") },
+      );
+    }
+    editItems.push({ key: "access", label: "Access and passes", description: "The property's access rules and this visit's pass", icon: <KeyRound className="size-4" />, onSelect: () => goEdit("access") });
+  }
+  if (kind === "call_out" && callOut.data?.canEdit) {
+    const c = callOut.data.callOut;
+    if (detailsEdit.can) {
+      editItems.push({ key: "details", label: "Call out details", description: "The reported issue, trade and on-site contact", icon: <PhoneCall className="size-4" />, onSelect: detailsEdit.open });
+    }
+    if (canMoveCallOut(c.status, "scheduled")) {
+      editItems.push({ key: "crew", label: "Date, time and crew", description: "Schedule or move the visit, or change who goes", icon: <CalendarClock className="size-4" />, onSelect: () => goEdit("crew", "call-out-crew") });
+    }
+    if (c.status !== "closed" && c.status !== "cancelled") {
+      editItems.push(
+        { key: "access", label: "Access and passes", description: "The property's access rules and this call out's pass", icon: <KeyRound className="size-4" />, onSelect: () => goEdit("access") },
+        { key: "services", label: "Services and price", description: "What is charged, the payment and the quotation", icon: <Wrench className="size-4" />, onSelect: () => goEdit("services") },
+      );
+    }
+  }
   const callOutProps = (d: CallOutData) => ({ data: d, working: callOutWorking, setWorking: setCallOutWorking, changed });
 
   if (notFound) {
@@ -384,6 +424,7 @@ export function VisitPage({ id }: { id: string }) {
                   </Link>
                 </Button>
               ) : null}
+              <VisitEditMenu items={editItems} disabled={busy} />
               {kind === "call_out" ? callOutActions.buttons : null}
               <span ref={setHeaderSlot} className="contents" />
               {/* The office starts a planned visit; until then the phone keeps its job sheet shut (17 Nov 2026). */}
@@ -418,7 +459,7 @@ export function VisitPage({ id }: { id: string }) {
                 <PpmOverview v={v} data={ppm} onTab={setTab} />
               ) : kind === "call_out" ? (
                 /* The additional work card is hidden from the overview (18 Nov 2026). */
-                <CallOutOverview v={v} data={callOut} onTab={setTab} />
+                <CallOutOverview v={v} data={callOut} onTab={setTab} onEdit={detailsEdit.can ? detailsEdit.open : undefined} />
               ) : (
                 <SectionSkeleton />
               ),
@@ -428,7 +469,7 @@ export function VisitPage({ id }: { id: string }) {
             {kind === "ppm" ? (
               <>
                 {panel("crew", withPpm((d) => <AssignmentSection {...ppmProps(d)} />))}
-                {panel("client", withPpm((d) => <ConfirmationSection {...ppmProps(d)} />))}
+                {panel("client", withPpm((d) => <ConfirmationSection {...ppmProps(d)} onChangeDate={PLANNABLE_STATUSES.includes(d.visit.status) ? (date) => goEdit("crew", "ppm-crew", toClientDate(date)) : undefined} />))}
                 {panel("access", withPpm((d) => <AccessSection {...ppmProps(d)} />))}
                 {panel("job_sheet", <JobSheetPanel visitId={id} onChanged={changed} readOnly refreshKey={sheetVersion} />)}
               </>
@@ -461,6 +502,7 @@ export function VisitPage({ id }: { id: string }) {
       ) : null}
 
       {callOutActions.dialog}
+      {detailsEdit.dialog}
       {works.dialogs}
     </div>
   );
@@ -477,24 +519,6 @@ const dayOnly = (d: string) => shortDay(`${d}T12:00:00Z`);
 
 /* A visit in review or done has job sheet buttons for the header. */
 const inReviewOrDone = (stage: string | undefined) => stage === "review" || stage === "done";
-
-/** The services on a visit, one line each: what, its trade and how many units. */
-function ServicesList({ lines }: { lines: Array<{ id: string; label: string; trade: string; units: number }> }) {
-  if (!lines.length) return muted("None");
-  return (
-    <span className="flex flex-col items-end gap-0.5">
-      {lines.map((l) => (
-        <span key={l.id}>
-          {l.label}
-          <span className="text-muted-foreground font-normal">
-            {" "}
-            · {TRADE_LABELS[l.trade as keyof typeof TRADE_LABELS] ?? l.trade} · {l.units} {l.units === 1 ? "unit" : "units"}
-          </span>
-        </span>
-      ))}
-    </span>
-  );
-}
 
 /*
   More than one service on a visit (a clubbed visit), as tiles (17 Nov
@@ -525,6 +549,13 @@ function ServiceTiles({ lines }: { lines: Array<{ id: string; label: string; tra
   );
 }
 
+/** "2 h 30 min" */
+const durationText = (minutes: number) => {
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  return [h ? `${h} h` : "", m ? `${m} min` : ""].filter(Boolean).join(" ") || "0 min";
+};
+
 function PpmOverview({ v, data, onTab }: { v: FieldVisitRow; data: Loaded<PpmData>; onTab: (tab: Tab) => void }) {
   if (data.error) return <ErrorState title="Could not load the visit's details" message={data.error} onRetry={data.reload} />;
   const d = data.data?.visit;
@@ -532,6 +563,7 @@ function PpmOverview({ v, data, onTab }: { v: FieldVisitRow; data: Loaded<PpmDat
   if (!d) return <OverviewSkeleton />;
   const confirmed = d.clientConfirmation === "confirmed";
   const lead = v.crew.find((c) => c.lead) ?? v.crew[0];
+  const dateRequest = openDateRequest(d.attempts, d.scheduledStart ? slotDate(d.scheduledStart) : null);
   return (
     <>
       {/* The four answers somebody opens a visit for, each opening its tab. */}
@@ -557,7 +589,15 @@ function PpmOverview({ v, data, onTab }: { v: FieldVisitRow; data: Loaded<PpmDat
         <StatCard
           label="Client"
           value={confirmationLabel(d.clientConfirmation, d.attempts)}
-          headline={d.confirmedAt ? `Confirmed ${shortDateTime(d.confirmedAt)}` : `${d.attemptState.tried} of ${d.rule.attemptCount} requests sent${d.attemptState.exhausted ? ", used up" : ""}`}
+          headline={
+            dateRequest
+              ? dateRequest.date
+                ? `Asked for ${requestedDayText(dateRequest.date)}`
+                : "Agree a new date with them"
+              : d.confirmedAt
+                ? `Confirmed ${shortDateTime(d.confirmedAt)}`
+                : `${d.attemptState.tried} of ${d.rule.attemptCount} requests sent${d.attemptState.exhausted ? ", used up" : ""}`
+          }
           caption={d.attempts.length ? `Last by ${channelLabel(d.attempts[d.attempts.length - 1].channel)}` : "Not contacted yet"}
           tone={confirmed ? "good" : d.attemptState.exhausted ? "bad" : "review"}
           onSelect={() => onTab("client")}
@@ -574,29 +614,80 @@ function PpmOverview({ v, data, onTab }: { v: FieldVisitRow; data: Loaded<PpmDat
         />
       </StatCardGrid>
 
-      <SectionCard title="Visit details" description="What the crew does, for which contract, and when it may be done." icon={<ListChecks />} bodyClassName="px-5 pb-4">
-        {d.lines.length > 1 ? <ServiceTiles lines={d.lines} /> : null}
-        <DetailList
-          rows={[
-            ...(d.lines.length > 1 ? [] : [{ label: "Service", value: <ServicesList lines={d.lines} /> }]),
-            {
-              label: "Contract",
-              value: v.contractId ? (
-                <Link href={`/extensions/amc-contracts/${v.contractId}`} className="text-brand hover:underline">
-                  {v.contractNumber ?? "Open"}
-                </Link>
-              ) : (
-                muted("—")
-              ),
-            },
-            { label: "Property", value: v.propertyLabel || muted("—") },
-            { label: "Service window", value: `${formatContractDate(d.windowStart)} – ${formatContractDate(d.windowEnd)}` },
-            { label: "Target date", value: formatContractDate(d.targetDate) },
-            ...(d.originalTargetDate && d.originalTargetDate !== d.targetDate ? [{ label: "Originally", value: formatContractDate(d.originalTargetDate) }] : []),
-            ...(d.assignmentNote ? [{ label: "Why this crew", value: d.assignmentNote }] : []),
-            ...(d.statusReason ? [{ label: "Reason", value: d.statusReason }] : []),
-          ]}
-        />
+      {/*
+        As the call out's details read (30 Nov 2026, the user): the services
+        as the headline, the facts as tiles, the notes under them. Not
+        label-and-value lines across the whole width.
+      */}
+      <SectionCard title="Visit details" description="What the crew does, for which contract, and when it may be done." icon={<ListChecks />} bodyClassName="px-5 pb-5">
+        <div className="grid gap-5">
+          <div className="bg-muted/30 flex items-start gap-3 rounded-xl border px-4 py-4">
+            <span className="bg-brand-50 text-brand border-brand/20 flex size-10 shrink-0 items-center justify-center rounded-lg border [&_svg]:size-5">
+              <Wrench />
+            </span>
+            <div className="grid min-w-0 gap-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <SubHeading>{d.lines.length > 1 ? `Services (${d.lines.length})` : "Service"}</SubHeading>
+                <Badge variant="secondary" className="bg-mist text-ink-soft border-0 font-medium tabular-nums">
+                  Visit {d.visitNo}
+                </Badge>
+              </div>
+              <p className="text-lg leading-snug font-semibold">{d.lines.length ? d.lines.map((l) => l.label).join(", ") : "No services on this visit"}</p>
+              {d.lines.length === 1 ? (
+                <p className="text-muted-foreground text-sm">
+                  {TRADE_LABELS[d.lines[0].trade as keyof typeof TRADE_LABELS] ?? d.lines[0].trade} · <span className="tabular-nums">{d.lines[0].units}</span> {d.lines[0].units === 1 ? "unit" : "units"}
+                </p>
+              ) : null}
+            </div>
+          </div>
+
+          {d.lines.length > 1 ? <ServiceTiles lines={d.lines} /> : null}
+
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <FactTile
+              icon={<CalendarClock />}
+              label="Service window"
+              value={`${formatContractDate(d.windowStart)} – ${formatContractDate(d.windowEnd)}`}
+              sub={`Target ${formatContractDate(d.targetDate)}${d.originalTargetDate && d.originalTargetDate !== d.targetDate ? ` · was ${formatContractDate(d.originalTargetDate)}` : ""}`}
+            />
+            <FactTile
+              icon={<Users />}
+              label="Needs"
+              value={`${d.need.headcount} ${d.need.headcount === 1 ? "person" : "people"}`}
+              sub={`About ${durationText(d.need.durationMinutes)} on site`}
+            />
+            <FactTile icon={<Building2 />} label="Property" value={v.propertyLabel || null} empty="—" />
+            <FactTile
+              icon={<FileText />}
+              label="Contract"
+              value={
+                v.contractId ? (
+                  <Link href={`/extensions/amc-contracts/${v.contractId}`} className="text-brand hover:underline">
+                    {v.contractNumber ?? "Open"}
+                  </Link>
+                ) : null
+              }
+              empty="—"
+            />
+          </div>
+
+          {d.assignmentNote || d.statusReason ? (
+            <div className="grid gap-2 text-sm">
+              {d.assignmentNote ? (
+                <p>
+                  <span className="text-muted-foreground">Why this crew: </span>
+                  {d.assignmentNote}
+                </p>
+              ) : null}
+              {d.statusReason ? (
+                <p>
+                  <span className="text-muted-foreground">Reason: </span>
+                  {d.statusReason}
+                </p>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
       </SectionCard>
     </>
   );
@@ -608,7 +699,7 @@ function PpmOverview({ v, data, onTab }: { v: FieldVisitRow; data: Loaded<PpmDat
 
 const SLA_LABEL: Record<string, string> = { on_track: "On track", at_risk: "At risk", missed: "Missed", met: "Met" };
 
-function CallOutOverview({ v, data, onTab }: { v: FieldVisitRow; data: Loaded<CallOutData>; onTab: (tab: Tab) => void }) {
+function CallOutOverview({ v, data, onTab, onEdit }: { v: FieldVisitRow; data: Loaded<CallOutData>; onTab: (tab: Tab) => void; onEdit?: () => void }) {
   if (data.error) return <ErrorState title="Could not load the call out's details" message={data.error} onRetry={data.reload} />;
   const d = data.data;
   if (!d) return <OverviewSkeleton />;
@@ -660,7 +751,20 @@ function CallOutOverview({ v, data, onTab }: { v: FieldVisitRow; data: Loaded<Ca
         quotation in one block, and what the crew found as rows, as the job
         sheet reads. Not label-and-value lines across the whole width.
       */}
-      <SectionCard title="Call out details" description="What the client reported, who to meet on site and why it is covered or not." icon={<PhoneCall />} bodyClassName="px-5 pb-5">
+      <SectionCard
+        title="Call out details"
+        description="What the client reported, who to meet on site and why it is covered or not."
+        icon={<PhoneCall />}
+        bodyClassName="px-5 pb-5"
+        action={
+          onEdit ? (
+            <Button variant="outline" size="sm" onClick={onEdit}>
+              <SquarePen className="size-4" />
+              Edit
+            </Button>
+          ) : null
+        }
+      >
         <div className="grid gap-5">
           <div className="bg-muted/30 flex items-start gap-3 rounded-xl border px-4 py-4">
             <span className="bg-brand-50 text-brand border-brand/20 flex size-10 shrink-0 items-center justify-center rounded-lg border [&_svg]:size-5">

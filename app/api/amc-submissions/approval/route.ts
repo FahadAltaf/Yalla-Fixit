@@ -146,7 +146,11 @@ export async function POST(req: NextRequest) {
     if (problem) return NextResponse.json({ error: problem }, { status: 400 });
     const submitConfig = await readAmcConfig(admin);
     /* BRD 5.7: the contract term, against the configured minimum, before it goes for approval. */
-    const { data: dates } = await admin.from("amc_submissions").select("customer, payment_plan, property_id").eq("id", existing.id).maybeSingle<{ customer: { startDate?: string; endDate?: string } | null; payment_plan?: string | null; property_id?: string | null }>();
+    const { data: dates } = await admin
+      .from("amc_submissions")
+      .select("customer, payment_plan, property_id, document_options")
+      .eq("id", existing.id)
+      .maybeSingle<{ customer: { startDate?: string; endDate?: string } | null; payment_plan?: string | null; property_id?: string | null; document_options?: { amendmentOf?: { contractId?: string } } | null }>();
     /* "Other payment plans" switched off in Approvals and payments: no custom plan, not only in the wizard (27 Nov 2026). */
     if (dates?.payment_plan === "custom" && !submitConfig.payments.customPlanAllowed) {
       return NextResponse.json({ error: "Custom payment plans are switched off in AMC configuration (Approvals and payments). Choose one of the standard plans." }, { status: 400 });
@@ -160,7 +164,14 @@ export async function POST(req: NextRequest) {
     siteVisitWarning = visit.warning;
     /* Another live contract on the property for the same days (29 Nov 2026): said, not refused. */
     const overlap = overlapWarning(
-      await overlappingContracts(admin, { propertyId: dates?.property_id ?? null, startDate: dates?.customer?.startDate, endDate: dates?.customer?.endDate, excludeSubmissionId: existing.id }),
+      await overlappingContracts(admin, {
+        propertyId: dates?.property_id ?? null,
+        startDate: dates?.customer?.startDate,
+        endDate: dates?.customer?.endDate,
+        excludeSubmissionId: existing.id,
+        /* A scope change's proposal sits beside (extra services) or replaces the contract it amends: not an overlap (30 Nov 2026). */
+        excludeContractId: dates?.document_options?.amendmentOf?.contractId ?? null,
+      }),
     );
     if (overlap) siteVisitWarning = [siteVisitWarning, overlap].filter(Boolean).join(" ");
     if (visit.warning) {

@@ -562,6 +562,24 @@ export async function activateSignedContract(
     if (previous && ["active", "expired", "on_hold"].includes(String(previous.status))) {
       await setStatus(admin, String(previous.id), String(previous.status), "renewed", {}, actor, `Renewed by ${String(c.contract_number ?? "")}`).catch(() => undefined);
     }
+    /*
+      The renewal outcome now, on activation (30 Nov 2026): it waited for the
+      daily job, which may not run. Renewed, or renewed with a revised scope
+      when the services, units or visits changed.
+    */
+    try {
+      const { recordRenewedOutcome } = await import("@/lib/server/amc/renewals");
+      await recordRenewedOutcome(admin, String(c.renewed_from_contract_id), contractId, actor);
+    } catch (e) {
+      console.error("[amc] renewal outcome not recorded:", e instanceof Error ? e.message : e);
+    }
+  }
+  /* A contract this one replaces ends now, on this one's start (30 Nov 2026): not when the replacement was only proposed. */
+  try {
+    const { endReplacedContract } = await import("@/lib/server/amc/amendments");
+    await endReplacedContract(admin, String(c.submission_id), input.commencementDate, String(c.contract_number ?? ""), actor);
+  } catch (e) {
+    console.error("[amc] replaced contract not ended:", e instanceof Error ? e.message : e);
   }
   await recordAmcAudit(admin, {
     entityType: "contract",

@@ -13,10 +13,11 @@ import {
   type ContractEntitlement,
   type ContractForRules,
   type StoredContractStatus,
+  todayInDubai,
 } from "@/lib/amc/contracts";
 import { grandTotalFromFinal, vatOnFinal } from "@/lib/amc/pricing";
 import { chargeFrequencyType } from "@/components/dashboard/extensions/amc/amc-constants";
-import { buildRenewalDraft, renewalBlockedReason } from "@/lib/amc/renewal";
+import { buildRenewalDraft, renewalBlockedReason, renewalProposalBlocks } from "@/lib/amc/renewal";
 import { recordAmcAudit } from "@/lib/server/amc/audit";
 import { notifyContractEvent, notifyEntitlementState } from "@/lib/server/amc/notifications";
 import { priceSubmission } from "@/lib/server/amc/pricing";
@@ -752,16 +753,30 @@ export async function createRenewalProposal(
   const { contract, entitlements } = await loadContract(admin, contractId);
   const { data: openRenewal } = await admin
     .from("amc_submissions")
-    .select("id")
+    .select("id, status, document_options")
     .eq("renewal_of_contract_id", contractId)
     .limit(1)
-    .maybeSingle<{ id: string }>();
+    .maybeSingle<{ id: string; status: string; document_options: Row | null }>();
   const blocked = renewalBlockedReason({
     status: contract.status,
     renewedByContractId: contract.renewedByContractId,
-    hasRenewalProposal: Boolean(openRenewal),
+    hasRenewalProposal: renewalProposalBlocks(openRenewal?.status),
   });
   if (blocked) throw new ContractError(blocked, 409);
+  /*
+    A rejected renewal proposal makes way for the new one (30 Nov 2026): it
+    stays in AMC proposals, marked as the earlier renewal of this contract,
+    and is unlinked (one renewal proposal per contract, by index).
+  */
+  if (openRenewal) {
+    const options = (openRenewal.document_options ?? {}) as Row;
+    const renewal = (options.renewal ?? {}) as Row;
+    const { error: unlinkError } = await admin
+      .from("amc_submissions")
+      .update({ renewal_of_contract_id: null, document_options: { ...options, renewal: { ...renewal, supersededRenewalOf: contractId, supersededAt: new Date().toISOString() } } })
+      .eq("id", openRenewal.id);
+    if (unlinkError) throw new ContractError(unlinkError.message, 400);
+  }
 
   const settings = await readAmcSettings(admin);
   const unitType = String(contract.property.unitType ?? contract.unitType ?? "");
@@ -781,6 +796,7 @@ export async function createRenewalProposal(
     },
     offered,
     escalationPercent,
+    todayInDubai(),
   );
 
   const priced = priceSubmission({

@@ -251,6 +251,46 @@ export function confirmationLabel(state: string | null | undefined, attempts: Re
   }
   return CONFIRMATION_LABELS[state as keyof typeof CONFIRMATION_LABELS] ?? state;
 }
+/** "Tue, 8 Dec 2026": how the client's day is written in an attempt's note. */
+export function requestedDayText(iso: string): string {
+  return new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+}
+
+const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+
+/**
+ * The day the client asked for (30 Nov 2026): the attempt's own date, or,
+ * for one logged before it had one, the "preferably Tue, 8 Dec 2026" its
+ * note carries.
+ */
+export function requestedDateOf(a: { requestedDate?: string | null; note?: string | null }): string | null {
+  if (a.requestedDate && /^\d{4}-\d{2}-\d{2}$/.test(a.requestedDate)) return a.requestedDate;
+  const m = /preferably (?:[A-Za-z]{3}, )?(\d{1,2}) ([A-Za-z]{3})[a-z]* (\d{4})/.exec(a.note ?? "");
+  if (!m) return null;
+  const month = MONTHS.indexOf(m[2].toLowerCase()) + 1;
+  if (!month) return null;
+  return `${m[3]}-${String(month).padStart(2, "0")}-${m[1].padStart(2, "0")}`;
+}
+
+/**
+ * The client's open request for another date: their last answer asked for
+ * one and the visit has not been moved to it yet. Null when they confirmed
+ * or declined since, or the visit already sits on the day they asked for.
+ */
+export function openDateRequest(
+  attempts: ReadonlyArray<{ outcome: AttemptOutcome; attemptedAt: string; note?: string | null; requestedDate?: string | null }>,
+  scheduledDay: string | null,
+): { date: string | null; note: string | null; at: string } | null {
+  const last = [...attempts]
+    .filter((a) => a.outcome === "confirmed" || a.outcome === "declined" || a.outcome === "reschedule_requested")
+    .sort((a, b) => a.attemptedAt.localeCompare(b.attemptedAt))
+    .at(-1);
+  if (last?.outcome !== "reschedule_requested") return null;
+  const date = requestedDateOf(last);
+  if (date && scheduledDay === date) return null;
+  return { date, note: last.note ?? null, at: last.attemptedAt };
+}
+
 export const ATTEMPT_OUTCOME_LABELS: Record<AttemptOutcome, string> = {
   message_sent: "Request sent",
   no_answer: "No answer",
@@ -426,7 +466,14 @@ export const visitActionSchema = z.discriminatedUnion("action", [
   /* The confirmation request to the client: WhatsApp prepared (link), or email sent. */
   z.object({ action: z.literal("request_confirmation"), channel: z.enum(["whatsapp", "email"]) }).strict(),
   z
-    .object({ action: z.literal("attempt"), channel: z.enum(["whatsapp", "call", "sms", "email"]), outcome: z.enum(ATTEMPT_OUTCOMES), note: optionalText(500) })
+    .object({
+      action: z.literal("attempt"),
+      channel: z.enum(["whatsapp", "call", "sms", "email"]),
+      outcome: z.enum(ATTEMPT_OUTCOMES),
+      note: optionalText(500),
+      /* Asked for another date: the day they asked for (30 Nov 2026). */
+      requestedDate: isoDate.optional().nullable(),
+    })
     .strict(),
   z
     .object({

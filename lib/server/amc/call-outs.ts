@@ -996,6 +996,30 @@ export async function performCallOutAction(admin: Admin, id: string, action: Cal
     }
     case "send_acknowledgement":
       return sendAcknowledgement(admin, row, action.channel, config, actor);
+    case "update_details": {
+      /* Edit (30 Nov 2026): the reported issue, trade and on-site contact. A closed or cancelled call out keeps what it had. */
+      if (status === "closed" || status === "cancelled") throw new ContractError(`Call out ${no} is ${status}: its details can no longer be changed.`, 409);
+      const before = { issue: str(row.issue), trade: str(row.trade), onSiteContactName: str(row.on_site_contact_name), onSiteContactPhone: str(row.on_site_contact_phone) };
+      const after = { issue: action.issue, trade: action.trade ?? null, onSiteContactName: action.onSiteContactName, onSiteContactPhone: action.onSiteContactPhone };
+      const changed = (Object.keys(after) as (keyof typeof after)[]).filter((k) => (before[k] ?? null) !== (after[k] ?? null));
+      if (!changed.length) return { ok: true as const };
+      const { error } = await admin
+        .from("amc_call_outs")
+        .update({ issue: after.issue, trade: after.trade, on_site_contact_name: after.onSiteContactName, on_site_contact_phone: after.onSiteContactPhone, updated_at: new Date().toISOString() })
+        .eq("id", id);
+      if (error) throw fail(error);
+      const FIELD_WORDS = { issue: "issue", trade: "trade", onSiteContactName: "on-site contact", onSiteContactPhone: "on-site phone" } as const;
+      await recordAmcAudit(admin, {
+        entityType: "call_out",
+        entityId: id,
+        eventType: "call_out_details_changed",
+        actorId: actor.id,
+        actorLabel: actor.label,
+        justification: `Changed: ${[...new Set(changed.map((k) => FIELD_WORDS[k]))].join(", ")}`,
+        payload: { before, after },
+      });
+      return { ok: true as const };
+    }
   }
 }
 

@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { canOperateContract } from "@/lib/amc/access";
 import { amendmentActionSchema } from "@/lib/amc/amendments";
 import { performAmendmentAction } from "@/lib/server/amc/amendments";
+import { syncAmcScheduleEntries } from "@/lib/server/amc/schedule-link";
 import { readAmcConfig } from "@/lib/server/amc/config";
 import { contractErrorResponse, requireContractAccess, requireManagedContract } from "@/lib/server/amc/contract-access";
 
@@ -23,17 +24,18 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
   try {
     const managed = await requireManagedContract(gate, id, "read");
     if (!managed.ok) return managed.response;
-    return NextResponse.json(
-      await performAmendmentAction(
-        gate.admin,
-        id,
-        amendmentId,
-        parsed.data,
-        { id: gate.userId, label: gate.label },
-        { canApprove: gate.canApprove, canOperate: canOperateContract(gate.actor, managed.ownerId) },
-        await readAmcConfig(gate.admin),
-      ),
+    const result = await performAmendmentAction(
+      gate.admin,
+      id,
+      amendmentId,
+      parsed.data,
+      { id: gate.userId, label: gate.label },
+      { canApprove: gate.canApprove, canOperate: canOperateContract(gate.actor, managed.ownerId) },
+      await readAmcConfig(gate.admin),
     );
+    /* A visit moved back onto the schedule shows on the Scheduling board as it now stands, as the board's own moves do. */
+    if (parsed.data.action === "move_visit") await syncAmcScheduleEntries(gate.admin, "ppm", [parsed.data.visitId], gate.userId);
+    return NextResponse.json(result);
   } catch (error) {
     return contractErrorResponse(error, "Could not update the amendment");
   }

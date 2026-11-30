@@ -58,6 +58,8 @@ export function buildRenewalDraft(
   offeredServiceIds: ReadonlyArray<string>,
   /* BRD 5.16: the configured escalation on last year's prices (AMC configuration → Renewals). */
   escalationPercent = 0,
+  /* Today (Dubai): a contract that has already ended is renewed from today, not backdated (30 Nov 2026). */
+  today: string | null = null,
 ): RenewalDraft {
   const offered = new Set(offeredServiceIds);
   const term = Math.max(1, termMonthsBetween(source.startDate, source.endDate) ?? 12);
@@ -65,7 +67,8 @@ export function buildRenewalDraft(
      covered, so starting on the end date would overlap by a day. The new
      period runs the same number of months and ends the day before the same
      date (DEV-372, as activation counts it: 1 Dec 2027 to 30 Nov 2028). */
-  const startDate = shiftDays(source.endDate, 1);
+  const dayAfter = shiftDays(source.endDate, 1);
+  const startDate = today && today > dayAfter ? today : dayAfter;
   const endDate = defaultEndDate(startDate, term) ?? "";
 
   /*
@@ -120,6 +123,19 @@ export function buildRenewalDraft(
  * Why a renewal proposal cannot be started, or null when it can. One
  * renewal proposal per contract (the database enforces it too).
  */
+/*
+  A renewal proposal the client rejected no longer blocks a new one (30 Nov
+  2026, the user: AMC-C-2026-0004's rejected AMC-2026-0007 kept "Start
+  renewal" refused). It stays in AMC proposals, and is unlinked from the
+  contract when the new one is started.
+*/
+export const CLOSED_RENEWAL_PROPOSAL_STATUSES: readonly string[] = ["proposal_rejected"];
+
+/** True while a renewal proposal is still live (it blocks starting another). */
+export function renewalProposalBlocks(status: string | null | undefined): boolean {
+  return Boolean(status) && !CLOSED_RENEWAL_PROPOSAL_STATUSES.includes(String(status));
+}
+
 export function renewalBlockedReason(contract: {
   status: import("./contract-lifecycle").ContractStatus;
   renewedByContractId: string | null;

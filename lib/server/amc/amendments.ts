@@ -6,6 +6,7 @@ import {
   canDecide,
   proRataRefund,
   terminationEffective,
+  waitsForItsDay,
   type AmendmentAction,
   type AmendmentKind,
   type AmendmentRequest,
@@ -14,7 +15,7 @@ import {
 import { servicesForProperty } from "@/components/dashboard/extensions/amc/amc-settings";
 import type { AmcConfig } from "@/lib/amc/config";
 import { addMonths, includedQuantityFor, termMonthsBetween, todayInDubai } from "@/lib/amc/contracts";
-import { addDays, firstWorkingDay } from "@/lib/amc/ppm";
+import { PLANNABLE_STATUSES, addDays, firstWorkingDay } from "@/lib/amc/ppm";
 import { recordAmcAudit } from "@/lib/server/amc/audit";
 import { getProperty } from "@/lib/server/amc/business";
 import { setContractStatus } from "@/lib/server/amc/contract-state";
@@ -22,6 +23,11 @@ import { ContractError, isMissingTable, loadContract } from "@/lib/server/amc/co
 import { notifyUsers } from "@/lib/server/amc/notifications";
 import { priceSubmission } from "@/lib/server/amc/pricing";
 import { cancelVisitsFrom, touchRenewal } from "@/lib/server/amc/renewals";
+import { instalmentStatus } from "@/lib/amc/payments";
+import { performBoardAction } from "@/lib/server/amc/visits";
+import { overlapWarning, overlappingContracts } from "@/lib/server/amc/contract-overlaps";
+import { clientToFsmOnSigning } from "@/lib/server/amc/fsm-on-signing";
+import { prospectBecomesClient } from "@/lib/server/amc/contract-state";
 import { readAmcSettings } from "@/lib/server/amc/settings";
 import { configuredDeciders } from "@/lib/server/amc/site-visit-approvers";
 import { recordStatusChange } from "@/lib/server/amc/status-history";
@@ -114,14 +120,21 @@ async function detailsFor(admin: Admin, contractId: string, input: AmendmentRequ
       return { details: { mode: input.mode }, effectiveOn: input.effectiveOn };
     case "property_change": {
       const p = await getProperty(admin, input.propertyId);
-      return { details: { propertyId: p.id, propertyLabel: [p.label, p.address].filter(Boolean).join(", "), community: p.community ?? null }, effectiveOn: input.effectiveOn };
+      /* A live contract already on the new property (30 Nov 2026): said, as for a new contract; the approver decides. */
+      const { contract } = await loadContract(admin, contractId);
+      const from = input.effectiveOn > contract.startDate ? input.effectiveOn : contract.startDate;
+      const overlaps = await overlappingContracts(admin, { propertyId: p.id, startDate: from, endDate: contract.endDate, excludeContractId: contractId });
+      return {
+        details: { propertyId: p.id, propertyLabel: [p.label, p.address].filter(Boolean).join(", "), community: p.community ?? null, overlapWarning: overlapWarning(overlaps) },
+        effectiveOn: input.effectiveOn,
+      };
     }
     case "hold":
       return { details: { until: input.until ?? null }, effectiveOn: input.effectiveOn };
     case "resume":
       return { details: {}, effectiveOn: input.effectiveOn };
     case "transfer":
-      return { details: { to: input.to, clientId: input.clientId ?? null }, effectiveOn: input.effectiveOn };
+      return { details: { to: input.to, clientId: input.clientId }, effectiveOn: input.effectiveOn };
     case "early_termination": {
       const { contract } = await loadContract(admin, contractId);
       const effectiveOn = terminationEffective(input.noticeOn, input.effectiveOn ?? null, 30, contract.endDate);
@@ -133,6 +146,13 @@ async function detailsFor(admin: Admin, contractId: string, input: AmendmentRequ
     case "cancellation":
       return { details: {}, effectiveOn: todayInDubai() };
   }
+}
+
+/** What a termination's refund is worked out from, for the dialogs to show how (30 Nov 2026). */
+export async function refundBasis(admin: Admin, contractId: string): Promise<{ grandTotal: number; received: number; startDate: string; endDate: string } | null> {
+  const { contract } = await loadContract(admin, contractId);
+  if (!contract.startDate || !contract.endDate) return null;
+  return { grandTotal: Number(contract.grandTotal ?? 0), received: await receivedSoFar(admin, contractId), startDate: contract.startDate, endDate: contract.endDate };
 }
 
 async function receivedSoFar(admin: Admin, contractId: string): Promise<number> {
@@ -191,13 +211,29 @@ export async function amendmentDeciders(admin: Admin, config: AmcConfig, request
  * contract) has set one, else null (24 Nov 2026). Null too on a database
  * without the termination columns.
  */
-export async function scheduledEnding(admin: Admin, contractId: string): Promise<{ effectiveOn: string; noticeOn: string | null; refund: number | null } | null> {
+export async function scheduledEnding(
+  admin: Admin,
+  contractId: string,
+): Promise<{ effectiveOn: string; noticeOn: string | null; refund: number | null; replacedBy: string | null } | null> {
   const { data, error } = await admin.from("amc_contracts").select("termination_effective_on, termination_notice_on, termination_refund").eq("id", contractId).maybeSingle<Row>();
   if (error || !data || !str(data.termination_effective_on)) return null;
+  const effectiveOn = String(data.termination_effective_on).slice(0, 10);
+  /* Ending because a new contract replaces it (30 Nov 2026): said as such, not as an early termination. */
+  const { data: replaced } = await admin
+    .from("amc_contract_amendments")
+    .select("details")
+    .eq("contract_id", contractId)
+    .eq("kind", "scope_change")
+    .eq("status", "applied")
+    .limit(20);
+  const replacement = ((replaced ?? []) as Row[])
+    .map((r) => (r.details ?? {}) as Row)
+    .find((d) => d.replacement === "done" && str(d.endedOn) === effectiveOn);
   return {
-    effectiveOn: String(data.termination_effective_on).slice(0, 10),
+    effectiveOn,
     noticeOn: str(data.termination_notice_on)?.slice(0, 10) ?? null,
     refund: data.termination_refund === null || data.termination_refund === undefined ? null : Number(data.termination_refund),
+    replacedBy: replacement ? (str(replacement.replacedBy) ?? "a new contract") : null,
   };
 }
 
@@ -264,6 +300,272 @@ async function fitAllowancesToEnd(admin: Admin, contractId: string, startDate: s
   return changed;
 }
 
+/**
+ * Undo an applied early termination (30 Nov 2026, the user: "what if I
+ * change my decision"). Only before it takes effect: the contract is still
+ * running and its end date stands. What applying did is put back -- the
+ * visits it called off, the instalments it waived (only those, found by the
+ * reason it wrote), the allowances to the full term -- and the termination
+ * date is cleared. Once the contract has ended it cannot be undone here.
+ * To change the date: undo it, then ask for the termination again.
+ */
+async function undoTermination(admin: Admin, contractId: string, row: Row, config: AmcConfig): Promise<{ visitsRestored: number; instalmentsRestored: number; allowancesFitted: number }> {
+  const today = todayInDubai();
+  const { contract } = await loadContract(admin, contractId);
+  const { data: c, error } = await admin.from("amc_contracts").select("termination_effective_on").eq("id", contractId).maybeSingle<Row>();
+  if (error) throw fail(error);
+  const details = (row.details ?? {}) as Row;
+  const effectiveOn = str(details.effectiveOn) ?? str(c?.termination_effective_on)?.slice(0, 10) ?? str(row.effective_on);
+  if (contract.status === "terminated" || (effectiveOn && effectiveOn <= today)) {
+    throw new ContractError("This termination has taken effect, so it can no longer be undone. Make a new contract for the client instead.", 409);
+  }
+  if (!effectiveOn) throw new ContractError("This termination has no date on the contract, so there is nothing to undo.", 409);
+
+  const { error: clearError } = await admin
+    .from("amc_contracts")
+    .update({ termination_notice_on: null, termination_effective_on: null, termination_refund: null, updated_at: new Date().toISOString() })
+    .eq("id", contractId);
+  if (clearError) throw fail(clearError);
+
+  /* The visits it called off, back as they were planned: booked ones scheduled (confirmed when the client had), the rest to plan. */
+  let visitsRestored = 0;
+  const { data: visits } = await admin
+    .from("amc_visits")
+    .select("id, scheduled_start, client_confirmation")
+    .eq("contract_id", contractId)
+    .eq("status", "cancelled")
+    .eq("status_reason", `Contract ends ${effectiveOn} (early termination)`);
+  for (const v of (visits ?? []) as Row[]) {
+    const status = str(v.scheduled_start) ? (v.client_confirmation === "confirmed" ? "confirmed" : "scheduled") : "not_scheduled";
+    const { error: vError } = await admin.from("amc_visits").update({ status, status_reason: null, updated_at: new Date().toISOString() }).eq("id", String(v.id)).eq("status", "cancelled");
+    if (!vError) visitsRestored += 1;
+  }
+
+  /* The instalments it waived, owed again, their status from the date. */
+  let instalmentsRestored = 0;
+  const { data: instalments } = await admin
+    .from("amc_instalments")
+    .select("id, due_date, total, received_amount")
+    .eq("contract_id", contractId)
+    .eq("status", "waived")
+    .eq("status_reason", `Not owed: the contract ends ${effectiveOn} (early termination)`);
+  for (const i of (instalments ?? []) as Row[]) {
+    const status = instalmentStatus(
+      { total: Number(i.total ?? 0), receivedAmount: Number(i.received_amount ?? 0), dueDate: String(i.due_date), cheque: "none", manual: null },
+      today,
+      config.payments.dueReminderDaysBefore,
+    );
+    const { error: iError } = await admin
+      .from("amc_instalments")
+      .update({ status, status_reason: "Owed again: the early termination was undone", status_changed_at: new Date().toISOString() })
+      .eq("id", String(i.id))
+      .eq("status", "waived");
+    if (!iError) instalmentsRestored += 1;
+  }
+
+  const allowancesFitted = await fitAllowancesToEnd(admin, contractId, contract.startDate, contract.endDate);
+  return { visitsRestored, instalmentsRestored, allowancesFitted };
+}
+
+/**
+ * A visit the termination called off, kept after all (30 Nov 2026, the
+ * user): planned again and moved to a day before the contract ends, with
+ * the board's own checks (crew, access notice). If the move is refused the
+ * visit stays called off. The allowances are fitted again to what is kept.
+ */
+async function moveCalledOffVisit(
+  admin: Admin,
+  contractId: string,
+  row: Row,
+  input: { visitId: string; date: string; insideLeadTime?: boolean },
+  actor: Actor,
+  config: AmcConfig,
+): Promise<{ visitId: string; date: string }> {
+  const today = todayInDubai();
+  const { contract } = await loadContract(admin, contractId);
+  const effectiveOn = str(((row.details ?? {}) as Row).effectiveOn) ?? str(row.effective_on);
+  if (!effectiveOn || contract.status === "terminated" || effectiveOn <= today) {
+    throw new ContractError("This termination has taken effect, so its visits can no longer be moved.", 409);
+  }
+  if (input.date >= effectiveOn) throw new ContractError(`Choose a day before ${effectiveOn.split("-").reverse().join("/")}, when the contract ends.`, 400);
+  if (input.date < today) throw new ContractError("Choose today or a later day.", 400);
+  const reason = `Contract ends ${effectiveOn} (early termination)`;
+  const { data: v, error } = await admin
+    .from("amc_visits")
+    .select("id, visit_no, status, status_reason, scheduled_start, client_confirmation")
+    .eq("id", input.visitId)
+    .eq("contract_id", contractId)
+    .maybeSingle<Row>();
+  if (error) throw fail(error);
+  if (!v) throw new ContractError("Visit not found on this contract.", 404);
+  /* Still planned (the termination's date keeps it, or it is planned after the end): the board's own move. */
+  if (PLANNABLE_STATUSES.includes(String(v.status) as (typeof PLANNABLE_STATUSES)[number])) {
+    await performBoardAction(
+      admin,
+      { action: "move", visitIds: [input.visitId], date: input.date, startTime: null, reason: "Moved before the contract's early termination", insideLeadTime: input.insideLeadTime, expiredReason: null },
+      actor,
+      config,
+      () => true,
+    );
+    return { visitId: input.visitId, date: input.date };
+  }
+  if (v.status !== "cancelled" || v.status_reason !== reason) throw new ContractError(`Visit ${String(v.visit_no)} was not called off by this termination.`, 409);
+  const status = str(v.scheduled_start) ? (v.client_confirmation === "confirmed" ? "confirmed" : "scheduled") : "not_scheduled";
+  const { error: openError } = await admin.from("amc_visits").update({ status, status_reason: null, updated_at: new Date().toISOString() }).eq("id", input.visitId).eq("status", "cancelled");
+  if (openError) throw fail(openError);
+  try {
+    await performBoardAction(
+      admin,
+      { action: "move", visitIds: [input.visitId], date: input.date, startTime: null, reason: "Moved before the contract's early termination", insideLeadTime: input.insideLeadTime, expiredReason: null },
+      actor,
+      config,
+      () => true,
+    );
+  } catch (e) {
+    await admin.from("amc_visits").update({ status: "cancelled", status_reason: reason, updated_at: new Date().toISOString() }).eq("id", input.visitId);
+    throw e;
+  }
+  await fitAllowancesToEnd(admin, contractId, contract.startDate, effectiveOn);
+  return { visitId: input.visitId, date: input.date };
+}
+
+/** A Zoho FSM step that never fails the change it follows: its outcome is recorded on the amendment. */
+async function fsmStep(run: () => Promise<{ ok: boolean; state: string; message?: string }>): Promise<Row> {
+  try {
+    const r = await run();
+    return r.ok ? { ok: true, state: r.state } : { ok: false, state: r.state, message: r.message ?? null };
+  } catch (e) {
+    return { ok: false, state: "failed", message: e instanceof Error ? e.message : "Zoho FSM did not answer." };
+  }
+}
+
+/**
+ * Carries out what is due (30 Nov 2026), on opening a contract and from
+ * the daily job:
+ *   - an approved hold, resume, property change or transfer whose date has
+ *     come is applied;
+ *   - a hold with an "until" date that has come resumes the contract
+ *     (visits whose window ran out meanwhile get new dates).
+ * Idempotent: an applied change is not approved any more, a resumed hold
+ * carries resumedAt.
+ */
+export async function applyDueAmendments(
+  admin: Admin,
+  config: AmcConfig,
+  opts: { contractId?: string } = {},
+): Promise<{ applied: number; resumed: number; failed: Array<{ amendmentId: string; error: string }> }> {
+  const today = todayInDubai();
+  const system: Actor = { id: null, label: "AMC (on its date)" };
+  const rights = { canApprove: true, canOperate: true };
+  const result = { applied: 0, resumed: 0, failed: [] as Array<{ amendmentId: string; error: string }> };
+
+  let due = admin
+    .from("amc_contract_amendments")
+    .select("id, contract_id, kind, effective_on")
+    .eq("status", "approved")
+    .in("kind", ["hold", "resume", "property_change", "transfer"])
+    .lte("effective_on", today)
+    .order("effective_on")
+    .limit(100);
+  if (opts.contractId) due = due.eq("contract_id", opts.contractId);
+  const { data: rows, error } = await due;
+  if (error) {
+    if (!isMissingTable(error)) console.warn("[amc:amendments] due changes not read:", error.message);
+    return result;
+  }
+  for (const r of (rows ?? []) as Row[]) {
+    try {
+      await performAmendmentAction(admin, String(r.contract_id), String(r.id), { action: "apply" }, system, rights, config);
+      result.applied += 1;
+    } catch (e) {
+      result.failed.push({ amendmentId: String(r.id), error: e instanceof Error ? e.message : "Failed" });
+    }
+  }
+
+  /* Holds whose "until" has come. */
+  let holds = admin
+    .from("amc_contract_amendments")
+    .select("id, contract_id, details, applied_at, contract:amc_contracts!inner(status)")
+    .eq("kind", "hold")
+    .eq("status", "applied")
+    .eq("contract.status", "on_hold")
+    .order("applied_at", { ascending: false })
+    .limit(100);
+  if (opts.contractId) holds = holds.eq("contract_id", opts.contractId);
+  const { data: held } = await holds;
+  const seen = new Set<string>();
+  for (const h of (held ?? []) as Row[]) {
+    const contractId = String(h.contract_id);
+    /* The latest hold of each contract is the one it is on. */
+    if (seen.has(contractId)) continue;
+    seen.add(contractId);
+    const details = (h.details ?? {}) as Row;
+    const until = str(details.until);
+    if (!until || until > today || str(details.resumedAt)) continue;
+    try {
+      await setContractStatus(admin, contractId, "on_hold", "active", { status_reason: null }, system, `Hold ended on ${until.split("-").reverse().join("/")}`);
+      const replanned = await replanAfterHold(admin, contractId, system, config);
+      await admin
+        .from("amc_contract_amendments")
+        .update({ details: { ...details, resumedAt: new Date().toISOString(), resumedAutomatically: true, replanned } })
+        .eq("id", String(h.id));
+      await recordAmcAudit(admin, { entityType: "contract", entityId: contractId, eventType: "hold_ended_automatically", actorId: null, actorLabel: system.label, payload: { amendmentId: String(h.id), until, replanned } });
+      result.resumed += 1;
+    } catch (e) {
+      result.failed.push({ amendmentId: String(h.id), error: e instanceof Error ? e.message : "Failed" });
+    }
+  }
+  return result;
+}
+
+/**
+ * A replaced contract ends once its replacement is activated (30 Nov 2026):
+ * on the day the new one starts (today when that has passed). Called by
+ * activation with the new contract's proposal. The visits from that day are
+ * called off, later unpaid instalments waived and the allowances fitted, as
+ * for an early termination, with no refund: the new contract takes over.
+ */
+export async function endReplacedContract(admin: Admin, submissionId: string, newStart: string, newNumber: string, actor: Actor): Promise<number> {
+  const { data, error } = await admin
+    .from("amc_contract_amendments")
+    .select("id, contract_id, details")
+    .eq("kind", "scope_change")
+    .eq("status", "applied")
+    .eq("result_submission_id", submissionId);
+  if (error) {
+    if (!isMissingTable(error)) console.warn("[amc:amendments] replaced contract not found:", error.message);
+    return 0;
+  }
+  const today = todayInDubai();
+  let ended = 0;
+  for (const row of (data ?? []) as Row[]) {
+    const details = (row.details ?? {}) as Row;
+    if (details.mode !== "replace_contract" || details.replacement !== "pending") continue;
+    const oldId = String(row.contract_id);
+    const { contract } = await loadContract(admin, oldId);
+    const endOn = newStart > today ? newStart : today;
+    if (["active", "on_hold"].includes(contract.status)) {
+      const { error: endError } = await admin
+        .from("amc_contracts")
+        .update({ termination_notice_on: today, termination_effective_on: endOn, termination_refund: 0, updated_at: new Date().toISOString() })
+        .eq("id", oldId);
+      if (endError) throw fail(endError);
+      await cancelVisitsFrom(admin, oldId, endOn, `Replaced by ${newNumber || "a new contract"}`);
+      await waiveInstalmentsAfter(admin, oldId, endOn, `Not owed: replaced by ${newNumber || "a new contract"}`);
+      await fitAllowancesToEnd(admin, oldId, contract.startDate, endOn);
+      if (endOn <= today) await setContractStatus(admin, oldId, contract.status, "terminated", { status_reason: `Replaced by ${newNumber || "a new contract"}` }, actor, "Replaced by a new contract");
+      ended += 1;
+    }
+    await admin
+      .from("amc_contract_amendments")
+      .update({ details: { ...details, replacement: "done", endedOn: endOn, replacedBy: newNumber || null } })
+      .eq("id", String(row.id));
+    await recordAmcAudit(admin, { entityType: "contract", entityId: oldId, eventType: "contract_replaced", actorId: actor.id, actorLabel: actor.label, payload: { amendmentId: String(row.id), endOn, replacedBy: newNumber } });
+  }
+  return ended;
+}
+
+
 async function loadAmendment(admin: Admin, contractId: string, amendmentId: string): Promise<Row> {
   const { data, error } = await admin.from("amc_contract_amendments").select("*").eq("id", amendmentId).eq("contract_id", contractId).maybeSingle<Row>();
   if (error) throw fail(error);
@@ -327,8 +629,57 @@ export async function performAmendmentAction(
       await move(admin, row, "withdrawn", {}, actor, null);
       return { ok: true as const };
     }
+    case "undo": {
+      if (kind !== "early_termination") throw new ContractError("Only an early termination can be undone. Ask for another amendment instead.", 400);
+      if (row.status !== "applied") throw new ContractError("Only an applied early termination can be undone; withdraw an open request instead.", 409);
+      if (!rights.canApprove) throw new ContractError("Only an AMC approver can undo an early termination.", 403);
+      const restored = await undoTermination(admin, contractId, row, config);
+      await move(admin, row, "withdrawn", { details: { ...((row.details ?? {}) as Row), undone: { by: actor.id, byName: actor.label, at: now, reason: action.comment, ...restored } } }, actor, action.comment);
+      await recordAmcAudit(admin, { entityType: "contract", entityId: contractId, eventType: "amendment_undone_early_termination", actorId: actor.id, actorLabel: actor.label, justification: action.comment, payload: { amendmentId, ...restored } });
+      return { ok: true as const, ...restored };
+    }
+    case "move_visit": {
+      if (kind !== "early_termination" || row.status !== "applied") throw new ContractError("Only a visit called off by an applied early termination is moved here.", 409);
+      if (!rights.canApprove && !rights.canOperate) throw new ContractError("You cannot change this contract's visits.", 403);
+      const moved = await moveCalledOffVisit(admin, contractId, row, action, actor, config);
+      return { ok: true as const, ...moved };
+    }
+    case "change_termination": {
+      if (kind !== "early_termination") throw new ContractError("Only an early termination can be changed this way.", 400);
+      if (row.status !== "applied") throw new ContractError("Only an applied early termination can be changed; withdraw an open request and ask again.", 409);
+      if (!rights.canApprove) throw new ContractError("Only an AMC approver can change an early termination.", 403);
+      const { contract } = await loadContract(admin, contractId);
+      const details = (row.details ?? {}) as Row;
+      const before = { noticeOn: str(details.noticeOn), effectiveOn: str(details.effectiveOn) ?? str(row.effective_on), validReason: details.validReason === true, reason: String(row.reason) };
+      /* Put back as before the termination (refused once it has taken effect), then end it again with the new values. */
+      await undoTermination(admin, contractId, row, config);
+      const effectiveOn = terminationEffective(action.noticeOn, action.effectiveOn ?? null, 30, contract.endDate);
+      const nextDetails: Row = { ...details, noticeOn: action.noticeOn, validReason: action.validReason };
+      delete nextDetails.undone;
+      const nextRow: Row = { ...row, reason: action.reason, effective_on: effectiveOn, details: nextDetails };
+      let result: { details: Row };
+      try {
+        result = await applyAmendment(admin, contractId, nextRow, actor, config);
+      } catch (e) {
+        /* The new values could not be applied: end it again as it was, so the contract is never left without its termination. */
+        await applyAmendment(admin, contractId, row, actor, config).catch((again) => console.error("[amc:amendments] termination not restored:", again));
+        throw e;
+      }
+      const after = { noticeOn: action.noticeOn, effectiveOn: String(result.details.effectiveOn ?? effectiveOn), validReason: action.validReason, reason: action.reason };
+      const changes = [...(Array.isArray(details.changes) ? (details.changes as unknown[]) : []), { at: now, by: actor.id, byName: actor.label, why: action.comment, from: before, to: after }];
+      const { error: saveError } = await admin
+        .from("amc_contract_amendments")
+        .update({ reason: action.reason, effective_on: after.effectiveOn, details: { ...nextDetails, ...result.details, changes } })
+        .eq("id", amendmentId);
+      if (saveError) throw fail(saveError);
+      await recordAmcAudit(admin, { entityType: "contract", entityId: contractId, eventType: "amendment_changed_early_termination", actorId: actor.id, actorLabel: actor.label, justification: action.comment, payload: { amendmentId, from: before, to: after } });
+      return { ok: true as const, effectiveOn: after.effectiveOn };
+    }
     case "apply": {
       if (row.status !== "approved") throw new ContractError("Only an approved amendment can be applied.", 409);
+      if (waitsForItsDay(kind, str(row.effective_on), todayInDubai())) {
+        throw new ContractError(`It takes effect on ${String(row.effective_on).slice(0, 10).split("-").reverse().join("/")} and is applied automatically that day.`, 409);
+      }
       if (!rights.canOperate && !rights.canApprove) throw new ContractError("You cannot change this contract.", 403);
       const result = await applyAmendment(admin, contractId, row, actor, config);
       await move(admin, row, "applied", { applied_by: actor.id, applied_at: now, ...(result.submissionId ? { result_submission_id: result.submissionId } : {}), details: { ...((row.details ?? {}) as Row), ...result.details } }, actor, null);
@@ -368,6 +719,9 @@ export async function requestAndApplyAmendment(
     rights,
     config,
   );
+  /* A dated change for a later day is approved now and applied on that day (30 Nov 2026). */
+  const effectiveOn = "effectiveOn" in input ? (input.effectiveOn ?? null) : null;
+  if (waitsForItsDay(input.kind, effectiveOn, todayInDubai())) return { id, applied: false as const, scheduledFor: effectiveOn };
   const applied = await performAmendmentAction(admin, contractId, id, { action: "apply" }, actor, rights, config);
   return { id, applied: true as const, ...("submissionId" in applied && applied.submissionId ? { submissionId: applied.submissionId } : {}) };
 }
@@ -388,7 +742,7 @@ async function applyAmendment(admin: Admin, contractId: string, row: Row, actor:
   switch (kind) {
     case "hold":
       await setContractStatus(admin, contractId, contract.status, "on_hold", { status_reason: reason }, actor, reason);
-      return { details: { heldFrom: str(row.effective_on) ?? today } };
+      return { details: { heldFrom: str(row.effective_on) ?? today, until: str(details.until) } };
 
     case "resume": {
       await setContractStatus(admin, contractId, contract.status, "active", { status_reason: null }, actor, reason);
@@ -404,18 +758,38 @@ async function applyAmendment(admin: Admin, contractId: string, row: Row, actor:
         .update({ property_id: p.id, property_label: [p.label, p.address].filter(Boolean).join(", "), property, updated_at: new Date().toISOString() })
         .eq("id", contractId);
       if (error) throw fail(error);
-      return { details: { from: contract.propertyLabel, to: details.propertyLabel } };
+      /* The new address in Zoho FSM, on the contract's FSM client (30 Nov 2026). Never fails the change. */
+      const fsm = await fsmStep(() => clientToFsmOnSigning(admin, contractId, actor));
+      return { details: { from: contract.propertyLabel, to: details.propertyLabel, fsm } };
     }
 
     case "transfer": {
       const to = (details.to ?? {}) as Row;
       const customer = { ...(contract.customer as Row), customerName: to.customerName, customerEmail: to.customerEmail ?? null, customerPhone: to.customerPhone ?? null, role: to.role };
+      const clientId = str(details.clientId);
+      /*
+        The contract's FSM customer is the new client (30 Nov 2026): the old
+        link is dropped and the new client is put into Zoho FSM -- linked by
+        email when FSM has them, otherwise created -- with the property.
+      */
       const { error } = await admin
         .from("amc_contracts")
-        .update({ customer, customer_name: String(to.customerName), ...(str(details.clientId) ? { customer_id: details.clientId } : {}), updated_at: new Date().toISOString() })
+        .update({
+          customer,
+          customer_name: String(to.customerName),
+          ...(clientId ? { customer_id: clientId } : {}),
+          fsm_contact_id: null,
+          fsm_contact_name: null,
+          fsm_customer_id: null,
+          fsm_customer_linked_at: null,
+          fsm_customer_linked_by: null,
+          updated_at: new Date().toISOString(),
+        })
         .eq("id", contractId);
       if (error) throw fail(error);
-      return { details: { from: contract.customerName, to: to.customerName } };
+      if (clientId) await prospectBecomesClient(admin, clientId, actor, `Took over contract ${contract.lifecycle?.contractNumber ?? contract.proposalNumber}`).catch(() => undefined);
+      const fsm = clientId ? await fsmStep(() => clientToFsmOnSigning(admin, contractId, actor)) : { ok: false, state: "no_client", message: "No client on file was chosen." };
+      return { details: { from: contract.customerName, to: to.customerName, fsm } };
     }
 
     case "early_termination": {
@@ -452,19 +826,14 @@ async function applyAmendment(admin: Admin, contractId: string, row: Row, actor:
     case "scope_change": {
       const effectiveOn = String(row.effective_on);
       const submissionId = await draftForScopeChange(admin, contractId, String(details.mode) as "add_services" | "replace_contract", effectiveOn, actor);
-      /* A full new contract replaces this one from the effective date (no refund: the new one takes over). */
-      if (details.mode === "replace_contract") {
-        const { error } = await admin
-          .from("amc_contracts")
-          .update({ termination_notice_on: today, termination_effective_on: effectiveOn < today ? today : effectiveOn, termination_refund: 0, updated_at: new Date().toISOString() })
-          .eq("id", contractId);
-        if (error) throw fail(error);
-        await cancelVisitsFrom(admin, contractId, effectiveOn < today ? today : effectiveOn, "Replaced by a new contract");
-        await waiveInstalmentsAfter(admin, contractId, effectiveOn < today ? today : effectiveOn, "Not owed: replaced by a new contract");
-        await fitAllowancesToEnd(admin, contractId, contract.startDate, effectiveOn < today ? today : effectiveOn);
-      }
+      /*
+        A full new contract replaces this one (30 Nov 2026, the user): this
+        one runs on until the new contract is activated, and then ends on the
+        day the new one starts (endReplacedContract). A proposal that is
+        never signed ends nothing.
+      */
       await touchRenewal(admin, contractId);
-      return { details: { proposalCreated: true }, submissionId };
+      return { details: { proposalCreated: true, ...(details.mode === "replace_contract" ? { replacement: "pending", replaceFrom: effectiveOn < today ? today : effectiveOn } : {}) }, submissionId };
     }
   }
 }
@@ -518,7 +887,11 @@ async function draftForScopeChange(admin: Admin, contractId: string, mode: "add_
     mode === "replace_contract"
       ? entitlements
           .filter((e) => offered.some((s) => s.id === e.serviceId))
-          .map((e) => ({ serviceId: e.serviceId, included: true, units: e.units, frequency: e.frequency, basePrice: e.basePrice }))
+          /* A line included at no charge (the hotline, the call-out allowances) stays free (30 Nov 2026): it had no base price to copy, and the draft could not be submitted. */
+          .map((e) => {
+            const free = e.basePrice === null && Number(e.contractedPrice ?? 0) === 0;
+            return { serviceId: e.serviceId, included: true, units: e.units, frequency: e.frequency, basePrice: free ? null : e.basePrice, free };
+          })
       : [];
   const priced = priceSubmission({ services: ticked, discountPercent: mode === "replace_contract" ? contract.discountPercent : 0, unitType, settings });
   if (!priced.ok) throw new ContractError(priced.error, 409);
@@ -529,7 +902,9 @@ async function draftForScopeChange(admin: Admin, contractId: string, mode: "add_
       .filter((s) => !have.has(s.id))
       .map((s) => ({ serviceId: s.id, included: false, units: 1, frequency: s.frequencyPerYear && s.frequencyPerYear >= 1 ? Math.trunc(s.frequencyPerYear) : 1, basePrice: null, price: 0 })),
   ];
-  const endDate = mode === "replace_contract" ? addMonths(effectiveOn, 12) ?? contract.endDate : contract.endDate;
+  /* A term ends the day before its anniversary (01/12/2026 runs to 30/11/2027), as activation sets it. */
+  const anniversary = mode === "replace_contract" ? addMonths(effectiveOn, 12) : null;
+  const endDate = anniversary ? addDays(anniversary, -1) : contract.endDate;
   const managers = [...contract.accountManagers].slice(0, 2).map((m) => ({ name: String(m?.name ?? ""), phone: String(m?.phone ?? "") }));
   while (managers.length < 2) managers.push({ name: "", phone: "" });
   const { data, error } = await admin

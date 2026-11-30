@@ -190,6 +190,24 @@ async function setOutcome(admin: Admin, contractId: string, outcome: RenewalOutc
   }
 }
 
+/**
+ * Renewed or renewed with a revised scope, from the old and new contracts'
+ * services (30 Nov 2026): set on the new contract's activation, and by the
+ * daily job for one activated before. Never over an outcome already set.
+ */
+export async function recordRenewedOutcome(admin: Admin, oldContractId: string, newContractId: string, actor: Actor): Promise<string | null> {
+  const { data: old } = await admin.from("amc_contracts").select("renewal_outcome").eq("id", oldContractId).maybeSingle<Row>();
+  if (!old || (str(old.renewal_outcome) && old.renewal_outcome !== "under_negotiation")) return null;
+  const [{ data: oldEnts }, { data: newEnts }] = await Promise.all([
+    admin.from("amc_contract_entitlements").select("service_id, units, frequency").eq("contract_id", oldContractId),
+    admin.from("amc_contract_entitlements").select("service_id, units, frequency").eq("contract_id", newContractId),
+  ]);
+  const shape = (rows: Row[] | null) => ((rows ?? []) as Row[]).map((e) => ({ serviceId: String(e.service_id), units: Number(e.units), frequency: Number(e.frequency) }));
+  const outcome = renewedOutcome(shape(oldEnts), shape(newEnts));
+  await setOutcome(admin, oldContractId, outcome, null, actor, "system");
+  return outcome;
+}
+
 export async function recordRenewalOutcome(admin: Admin, contractId: string, input: RenewalOutcomeInput, actor: Actor) {
   await setOutcome(admin, contractId, input.outcome, input.reason ?? null, actor, "portal");
   return { ok: true as const };
@@ -263,14 +281,8 @@ export async function runRenewalSweep(
 
     /* Renewed: the outcome follows the new contract. */
     const successor = successors.get(id);
-    if (parts.followUp && successor && !outcome) {
-      const [{ data: oldEnts }, { data: newEnts }] = await Promise.all([
-        admin.from("amc_contract_entitlements").select("service_id, units, frequency").eq("contract_id", id),
-        admin.from("amc_contract_entitlements").select("service_id, units, frequency").eq("contract_id", successor),
-      ]);
-      const shape = (rows: Row[] | null) => ((rows ?? []) as Row[]).map((e) => ({ serviceId: String(e.service_id), units: Number(e.units), frequency: Number(e.frequency) }));
-      await setOutcome(admin, id, renewedOutcome(shape(oldEnts), shape(newEnts)), null, system, "system");
-      result.renewed += 1;
+    if (parts.followUp && successor && (!outcome || outcome === "under_negotiation")) {
+      if (await recordRenewedOutcome(admin, id, successor, system)) result.renewed += 1;
       continue;
     }
 

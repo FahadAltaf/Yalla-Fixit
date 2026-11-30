@@ -462,8 +462,12 @@ function ContractView({
     data.ending
       ? {
         tone: "danger",
-        title: `Ending ${formatContractDate(data.ending.effectiveOn)}: early termination`,
-        body: `${data.ending.noticeOn ? `Notice given ${formatContractDate(data.ending.noticeOn)}. ` : ""}The contract runs until then and visits before that day go ahead; visits after it are cancelled.${data.ending.refund ? ` Refund for the unused part: AED ${data.ending.refund.toLocaleString("en-AE", { minimumFractionDigits: 2 })}.` : " No refund."} It cannot be put on hold, renewed or changed again.`,
+        title: data.ending.replacedBy
+          ? `Ending ${formatContractDate(data.ending.effectiveOn)}: replaced by ${data.ending.replacedBy}`
+          : `Ending ${formatContractDate(data.ending.effectiveOn)}: early termination`,
+        body: data.ending.replacedBy
+          ? `The new contract ${data.ending.replacedBy} starts that day and takes over. This one runs until then and visits before that day go ahead; visits from it are cancelled. No refund. It cannot be put on hold, renewed or changed again.`
+          : `${data.ending.noticeOn ? `Notice given ${formatContractDate(data.ending.noticeOn)}. ` : ""}The contract runs until then and visits before that day go ahead; visits after it are cancelled.${data.ending.refund ? ` Refund for the unused part: AED ${data.ending.refund.toLocaleString("en-AE", { minimumFractionDigits: 2 })}.` : " No refund."} It cannot be put on hold, renewed or changed again.`,
       }
       : contract.status === "cancelled"
       ? {

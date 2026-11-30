@@ -294,7 +294,9 @@ export const CONFIG_VIEWS = [
   { value: "approvals", label: "Approvals and payments", sections: ["approvals", "payments"] },
   { value: "pipeline", label: "Pipeline and contracts", sections: ["enquiries", "proposals", "contracts"] },
   { value: "scheduling", label: "Scheduling and SLA", sections: ["calendar", "scheduling", "sla"] },
-  { value: "delivery", label: "Allowances and renewals", sections: ["allowances", "renewals", "additionalWork", "clientReport", "todos"] },
+  /* 30 Nov 2026 (the user): the renewal settings shown again, on their own; the rest of the hidden delivery view stays hidden. */
+  { value: "renewals", label: "Renewals", sections: ["renewals"] },
+  { value: "delivery", label: "Allowances and renewals", sections: ["allowances", "additionalWork", "clientReport", "todos"] },
   { value: "jobs", label: "Daily jobs", sections: ["jobs"] },
   { value: "templates", label: "Emails and messages", sections: [] },
   { value: "roles", label: "Roles and jobs", sections: [] },
