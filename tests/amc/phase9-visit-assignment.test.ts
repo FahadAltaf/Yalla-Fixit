@@ -85,6 +85,11 @@ test("the suggested crew covers every trade, preferring one technician who cover
   assert.deepEqual(assignmentProblems(fits.slice(0, 1)), [], "a crew without the skill is not refused (DEV-490)");
   const bookedBoth = fitFor(tech("bb", [{ trade: "ac", level: "expert", certificateExpires: null }]), need, { ...free, overlaps: 1 });
   assert.deepEqual(suggestCrew([bookedBoth], ["ac"]), { technicianIds: [], uncovered: ["ac"] }, "a booked technician is never suggested");
+  /* 29 Nov 2026 (Sami): one with a mobile login comes before a better-scored one without. */
+  const expertNoLogin = { ...fitFor(tech("nolog", [{ trade: "ac", level: "expert", certificateExpires: null }]), need, free), accountId: null };
+  const competentLogin = { ...fitFor(tech("login", [{ trade: "ac", level: "competent", certificateExpires: null }]), need, free), accountId: "acc-1" };
+  assert.deepEqual(suggestCrew([expertNoLogin, competentLogin], ["ac"]).technicianIds, ["login"]);
+  assert.deepEqual(suggestCrew([expertNoLogin], ["ac"]).technicianIds, ["nolog"], "still suggested when nobody else covers the trade");
   assert.deepEqual(assignmentProblems([bookedBoth]), [], "but can be picked");
   const blocked = fitFor(tech("x", [{ trade: "ac", level: "competent", certificateExpires: null }]), need, { ...free, onLeave: true });
   assert.deepEqual(assignmentProblems([blocked]), ["X: on leave that day"], "blocked like leave");

@@ -514,6 +514,14 @@ export async function activateSignedContract(
   const termProblem = checkTerm(input.termMonths, config.contracts);
   if (termProblem) throw new ContractError(termProblem, 400);
   const endDate = expiryFromCommencement(input.commencementDate, input.termMonths);
+  /*
+    29 Nov 2026 (Sami, AMC-C-2026-0005): a term already fully over was
+    activated and given a visit schedule. It cannot be: there is nothing
+    left to serve.
+  */
+  if (endDate && endDate < todayInDubai()) {
+    throw new ContractError(`Starting on ${input.commencementDate}, the term would end on ${endDate}, before today: there is nothing left to serve. Pick a later commencement date.`, 409);
+  }
   const nowIso = new Date().toISOString();
 
   /* BRD 5.8: the payment schedule is made on activation (made again if the

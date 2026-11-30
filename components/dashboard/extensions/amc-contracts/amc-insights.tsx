@@ -718,7 +718,7 @@ function Commercial({ r }: { r: CommercialReport }) {
             { label: "Paid", value: <Money value={w.paid} className="text-xl" />, hint: `${formatCurrencyAED(w.invoiced)} invoiced` },
           ]} />
         </Panel>
-        <ListPanel title="Coordinators" description="Each owner's period (DEV-502): enquiries won, proposals sent, contracts signed, renewed and lost." icon={<Users />}
+        <ListPanel title="Coordinators" description="Each owner's period: enquiries won, proposals sent, contracts signed, renewed and lost." icon={<Users />}
           empty="Nothing in this period."
           more="coordinators"
             items={r.coordinators.map((x) => ({

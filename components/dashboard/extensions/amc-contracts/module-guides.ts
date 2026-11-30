@@ -464,9 +464,9 @@ export const MODULE_GUIDES: Record<ModuleKey, Guide> = {
     summary: "Figures counted from contract data only. Draft or rejected proposals and quotes are never counted as revenue.",
     who: "Management, finance and AMC leads. Approvers and operations see every contract; others see their own.",
     steps: [
-      { title: "At a glance", detail: "Today: open enquiries, approvals waiting, active contracts, renewals due in 30, 60 and 90 days, overdue visits, open call outs, utilisation and overdue payments (DEV-414)." },
-      { title: "Operations", detail: "For the period you pick: schedule adherence, visits due, overdue and not done by reason, call outs and SLA, contracts at risk, utilisation, allowance use and access failures (DEV-411)." },
-      { title: "Commercial", detail: "For the same period: proposals and conversion, signed value, new, renewed and lost AMCs, collections and ageing, cheques, discounts by level, additional work and coordinators (DEV-412, DEV-502)." },
+      { title: "At a glance", detail: "Today: open enquiries, approvals waiting, active contracts, renewals due in 30, 60 and 90 days, overdue visits, open call outs, utilisation and overdue payments." },
+      { title: "Operations", detail: "For the period you pick: schedule adherence, visits due, overdue and not done by reason, call outs and SLA, contracts at risk, utilisation, allowance use and access failures." },
+      { title: "Commercial", detail: "For the same period: proposals and conversion, signed value, new, renewed and lost AMCs, collections and ageing, cheques, discounts by level, additional work and coordinators." },
       { title: "Export", detail: "One export for the page: every figure on it, as measure and value." },
     ],
     rules: [

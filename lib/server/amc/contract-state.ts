@@ -39,6 +39,47 @@ export async function setContractStatus(
   if (error) throw new ContractError(error.message, error.code === "23514" ? 409 : 500);
   if (!data?.length) throw new ContractError("Someone else changed this contract a moment ago. Reload it.", 409);
   await recordStatusChange(admin, { entityType: "contract", entityId: contractId, from, to, reason, actor: { id: actor.id, label: actor.label } });
+  if (to === "signed" || to === "pending_initial_payment" || to === "active") await markEnquiryWon(admin, contractId, actor);
+}
+
+/**
+ * The enquiry behind the contract is Won once the contract is signed (29
+ * Nov 2026, Sami: ENQ-2026-0002 stayed at Proposal Preparation after its
+ * contract was active, and Reports showed 0 won). Not when the enquiry is
+ * already Won or Lost. Best effort: the contract stands either way.
+ */
+async function markEnquiryWon(admin: Admin, contractId: string, actor: Actor) {
+  try {
+    const { data: c } = await admin.from("amc_contracts").select("submission_id, contract_number").eq("id", contractId).maybeSingle<Row>();
+    const submissionId = c?.submission_id ? String(c.submission_id) : null;
+    if (!submissionId) return;
+    const { data: s } = await admin.from("amc_submissions").select("enquiry_id").eq("id", submissionId).maybeSingle<Row>();
+    let q = admin.from("amc_enquiries").select("id, stage").limit(1);
+    q = s?.enquiry_id ? q.eq("id", String(s.enquiry_id)) : q.eq("submission_id", submissionId);
+    const { data: rows, error } = await q;
+    if (error) return;
+    const e = (rows ?? [])[0] as Row | undefined;
+    if (!e || e.stage === "Won" || e.stage === "Lost") return;
+    const now = new Date().toISOString();
+    const { data: moved } = await admin
+      .from("amc_enquiries")
+      .update({ stage: "Won", stage_changed_at: now, last_activity_at: now, updated_at: now })
+      .eq("id", String(e.id))
+      .eq("stage", String(e.stage))
+      .select("id");
+    if (moved?.length) {
+      await recordStatusChange(admin, {
+        entityType: "enquiry",
+        entityId: String(e.id),
+        from: String(e.stage),
+        to: "Won",
+        reason: `Contract ${String(c?.contract_number ?? "")} signed`.trim(),
+        actor: { id: actor.id, label: actor.label },
+      });
+    }
+  } catch (err) {
+    console.error("[amc:contract-state] enquiry not marked won:", err instanceof Error ? err.message : err);
+  }
 }
 
 /**

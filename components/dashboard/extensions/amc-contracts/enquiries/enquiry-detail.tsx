@@ -526,10 +526,11 @@ export function EnquiryDetail({ id }: { id: string }) {
                           : "good"
                     }
                     headline={
+                      /* What the dates say, not who was told (29 Nov 2026): the daily idle notices can be switched off. */
                       e.idle.state === "escalate"
-                        ? "Idle, escalated to management"
+                        ? "Idle past the escalation days"
                         : e.idle.state
-                          ? "Idle, owner warned"
+                          ? "Idle: follow up with the client"
                           : "Active"
                     }
                     caption={`${followUps.length} follow-up${followUps.length === 1 ? "" : "s"} logged`}

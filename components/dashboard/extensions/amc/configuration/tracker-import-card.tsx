@@ -133,7 +133,7 @@ export function TrackerImportCard({ canImport }: { canImport: boolean }) {
       <SectionCard
         icon={<FileSpreadsheet />}
         title="Import contracts from the tracker"
-        description="DEV-486: the department's AMC tracker (current and expired contracts), saved as CSV. You see what would be made before anything is written."
+        description="The department's AMC tracker (current and expired contracts), saved as CSV. You see what would be made before anything is written."
         bodyClassName="px-5 pb-5"
       >
         <div className="grid gap-4">

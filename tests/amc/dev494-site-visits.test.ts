@@ -24,7 +24,8 @@ test("a site visit link uploads to the site visit, tells whoever booked it, and 
   const upload = src.slice(src.indexOf("export async function uploadVisitPass"));
   assert.match(upload, /level: t\.level/);
   assert.match(upload, /category: "Gate pass"/, "it shows among the site visit's passes");
-  assert.match(src, /link\.purpose !== "visit_confirmation" \|\| link\.entity_type === "assessment"/);
+  /* 27 Nov 2026: only a planned visit is confirmed on a link (call outs and additional work take pass links too). */
+  assert.match(src, /link\.purpose !== "visit_confirmation" \|\| link\.entity_type !== "visit"/);
   assert.match(src, /tell: \[\.\.\.new Set\(\[a\.createdBy, enquiryOwner\]/);
 });
 

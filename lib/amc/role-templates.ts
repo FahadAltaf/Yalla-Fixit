@@ -39,7 +39,7 @@ export const AMC_ROLE_TEMPLATES: AmcRoleTemplate[] = [
   {
     key: "management",
     name: "AMC Management",
-    description: "Dashboard and reports, highest approval level, approval thresholds and payment value bands (BRD 4, 6.7).",
+    description: "Dashboard and reports, highest approval level, approval thresholds and payment value bands.",
     grants: [
       { resource: R.AMC, actions: [VIEW, APPROVE] },
       { resource: R.AMC_OPERATIONS, actions: [VIEW, CREATE, EDIT, APPROVE] },

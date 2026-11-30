@@ -909,6 +909,7 @@ function ContractView({
             contractStatus={contract.status}
             contractNumber={contract.lifecycle?.contractNumber ?? contract.proposalNumber}
             propertyLabel={contract.propertyLabel}
+            contractEnd={contract.endDate}
             onChanged={() => void load()}
           />,
         )}

@@ -27,6 +27,7 @@ import { siteVisitProblem } from "@/lib/server/amc/enquiry-proposal";
 import { checkTerm } from "@/lib/amc/contract-lifecycle";
 import { proposalTermMonths } from "@/lib/amc/contracts";
 
+import { overlapWarning, overlappingContracts } from "@/lib/server/amc/contract-overlaps";
 /**
  * The internal half of the approval flow (FR5.1–FR5.3, FR5.9).
  *
@@ -145,7 +146,7 @@ export async function POST(req: NextRequest) {
     if (problem) return NextResponse.json({ error: problem }, { status: 400 });
     const submitConfig = await readAmcConfig(admin);
     /* BRD 5.7: the contract term, against the configured minimum, before it goes for approval. */
-    const { data: dates } = await admin.from("amc_submissions").select("customer, payment_plan").eq("id", existing.id).maybeSingle<{ customer: { startDate?: string; endDate?: string } | null; payment_plan?: string | null }>();
+    const { data: dates } = await admin.from("amc_submissions").select("customer, payment_plan, property_id").eq("id", existing.id).maybeSingle<{ customer: { startDate?: string; endDate?: string } | null; payment_plan?: string | null; property_id?: string | null }>();
     /* "Other payment plans" switched off in Approvals and payments: no custom plan, not only in the wizard (27 Nov 2026). */
     if (dates?.payment_plan === "custom" && !submitConfig.payments.customPlanAllowed) {
       return NextResponse.json({ error: "Custom payment plans are switched off in AMC configuration (Approvals and payments). Choose one of the standard plans." }, { status: 400 });
@@ -157,6 +158,11 @@ export async function POST(req: NextRequest) {
     const visit = await siteVisitProblem(admin, existing.id, submitConfig);
     if (visit.block) return NextResponse.json({ error: visit.block }, { status: 409 });
     siteVisitWarning = visit.warning;
+    /* Another live contract on the property for the same days (29 Nov 2026): said, not refused. */
+    const overlap = overlapWarning(
+      await overlappingContracts(admin, { propertyId: dates?.property_id ?? null, startDate: dates?.customer?.startDate, endDate: dates?.customer?.endDate, excludeSubmissionId: existing.id }),
+    );
+    if (overlap) siteVisitWarning = [siteVisitWarning, overlap].filter(Boolean).join(" ");
     if (visit.warning) {
       await recordAmcAudit(admin, { entityType: "submission", entityId: existing.id, eventType: "site_visit_missing", actorId: profile.id, actorLabel, justification: visit.warning });
     }

@@ -381,7 +381,7 @@ export function parseTracker(text: string, today: string): TrackerParse {
     for (const s of c.services) for (const d of s.dates) days.set(d, [...(days.get(d) ?? []), s.column]);
     c.visits = [...days.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([date, svc]) => ({ date, state: date < today ? "done" : "planned", services: svc }));
     if (!c.services.length) c.issues.push("No services in the tracker for this contract.");
-    if (c.paymentTerms === null && c.status !== "expired") c.issues.push("No payment terms: no instalment schedule is made (DEV-486).");
+    if (c.paymentTerms === null && c.status !== "expired") c.issues.push("No payment terms: no instalment schedule is made.");
   }
 
   return { contracts, problems };

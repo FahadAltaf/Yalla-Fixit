@@ -16,7 +16,7 @@ export async function POST() {
   return NextResponse.json(
     {
       error:
-        "A contract ends through its Amendments tab (DEV-417): an AMC approver ends it there in one step; anyone else asks, and one approver decides.",
+        "A contract ends through its Amendments tab: an AMC approver ends it there in one step; anyone else asks, and one approver decides.",
     },
     { status: 409 },
   );

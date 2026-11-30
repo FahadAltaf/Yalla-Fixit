@@ -316,7 +316,8 @@ function ScanDialog({ open, onOpenChange, data, onDone }: DialogProps & { data: 
 }
 
 function ActivateDialog({ open, onOpenChange, data, onDone }: DialogProps & { data: ContractDetail }) {
-  const initialStart = () => (data.contract.startDate >= todayInDubai() ? data.contract.startDate : todayInDubai());
+  /* The start date on the signed proposal (29 Nov 2026, Sami: it started at today with a new term). */
+  const initialStart = () => data.contract.startDate || todayInDubai();
   /* The term the client signed: fixed here (activation sets only when service starts); the server keeps it too. */
   const signedTerm = data.contract.termMonths || termMonthsBetween(data.contract.startDate, data.contract.endDate) || 12;
   const [start, setStart] = useState(initialStart);
@@ -335,6 +336,10 @@ function ActivateDialog({ open, onOpenChange, data, onDone }: DialogProps & { da
   const months = signedTerm;
   const end = start && months >= 1 ? expiryFromCommencement(start, months) : null;
   const early = canStartEarly && startEarly;
+  const today = todayInDubai();
+  /* A past start is allowed with a warning; a term already over is not (the server refuses it too). */
+  const termOver = Boolean(end && end < today);
+  const startsInPast = Boolean(start && start < today && !termOver);
   const activate = async () =>
     (await lifecycle(data.contract.id, {
       action: "activate",
@@ -354,7 +359,7 @@ function ActivateDialog({ open, onOpenChange, data, onDone }: DialogProps & { da
           pending={busy}
           pendingLabel="Activating…"
           icon={<Play className="size-4" />}
-          disabled={!start || !(months >= 1) || (early && earlyReason.trim().length < 3)}
+          disabled={!start || !(months >= 1) || termOver || (early && earlyReason.trim().length < 3)}
           onClick={() =>
             void run(
               activate,
@@ -379,6 +384,9 @@ function ActivateDialog({ open, onOpenChange, data, onDone }: DialogProps & { da
         <div className="grid content-start gap-2">
           <Label htmlFor="act-start">Commencement date</Label>
           <DateSelect id="act-start" value={start} onChange={setStart} />
+          {start && start !== data.contract.startDate ? (
+            <p className="text-muted-foreground text-xs">The signed proposal says {longDate(data.contract.startDate)}.</p>
+          ) : null}
         </div>
         <div className="grid content-start gap-2">
           <Label htmlFor="act-term">Term</Label>
@@ -388,6 +396,22 @@ function ActivateDialog({ open, onOpenChange, data, onDone }: DialogProps & { da
           </p>
         </div>
       </div>
+      {termOver && start && end ? (
+        <p className="text-destructive rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm" role="alert">
+          Starting on {longDate(start)}, the term ends on {longDate(end)}, before today: there is nothing left to serve. Pick a later commencement date.
+        </p>
+      ) : null}
+      {data.overlaps?.length ? (
+        <p className="text-warning rounded-md border border-warning/30 bg-warning/10 px-3 py-2 text-sm">
+          Its period overlaps {data.overlaps.map((o) => `${o.number} (${formatContractDate(o.startDate)} to ${formatContractDate(o.endDate)})`).join(", ")} on the same
+          property. Check the dates, or end the other contract first.
+        </p>
+      ) : null}
+      {termOver ? null : startsInPast && start ? (
+        <p className="text-warning rounded-md border border-warning/30 bg-warning/10 px-3 py-2 text-sm">
+          {longDate(start)} is in the past. Visits and instalments dated before today are made as already due.
+        </p>
+      ) : null}
       {/* What activating does, as one panel: the dates it runs, then the payment rule. */}
       <div className="bg-muted/30 divide-y rounded-lg border text-sm">
         {end && start ? (
