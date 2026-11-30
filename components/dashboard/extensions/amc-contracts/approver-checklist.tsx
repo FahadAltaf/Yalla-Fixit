@@ -112,7 +112,7 @@ export function SiteVisitChecklistCard({ checklist, canApprove }: { checklist: S
   return (
     <ApproverChecklistCard
       title={canApprove ? "What to check before approving" : "What the approver checks"}
-      description="What the site visit recorded (DEV-362). Its changes to the property are on the Scope and assets tab."
+      description="What the site visit recorded. Its changes to the property are on the Scope and assets tab."
       /* No "What approving changes" list here (24 Nov 2026, the user): the Scope and assets tab shows each change beside what was. */
       rows={checklist.checks}
     />

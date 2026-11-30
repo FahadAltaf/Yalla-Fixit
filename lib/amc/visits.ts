@@ -184,7 +184,13 @@ export function fitFor(t: TechnicianFacts, need: VisitNeed, busy: TechnicianBusy
  */
 export function suggestCrew(fits: TechnicianFit[], trades: Trade[]): { technicianIds: string[]; uncovered: Trade[] } {
   /* The suggestion is free and skilled: a booked technician can be picked by hand, never suggested (DEV-490). */
-  const eligible = fits.filter((f) => f.blockers.length === 0 && !f.booked).sort((a, b) => b.score - a.score);
+  /*
+    29 Nov 2026 (Sami): a technician with no mobile login was pre-selected, so
+    saving stopped on "create the login first". One with a login comes first;
+    one without is suggested only when nobody else covers the trade.
+  */
+  const login = (f: TechnicianFit) => (f.accountId === null ? 0 : 1);
+  const eligible = fits.filter((f) => f.blockers.length === 0 && !f.booked).sort((a, b) => login(b) - login(a) || b.score - a.score);
   const chosen: TechnicianFit[] = [];
   const left = new Set(trades);
   while (left.size) {
@@ -192,7 +198,7 @@ export function suggestCrew(fits: TechnicianFit[], trades: Trade[]): { technicia
       .filter((f) => !chosen.includes(f))
       .map((f) => ({ f, gain: f.covers.filter((t) => left.has(t)).length }))
       .filter((x) => x.gain > 0)
-      .sort((a, b) => b.gain - a.gain || b.f.score - a.f.score)[0];
+      .sort((a, b) => b.gain - a.gain || login(b.f) - login(a.f) || b.f.score - a.f.score)[0];
     if (!best) break;
     chosen.push(best.f);
     best.f.covers.forEach((t) => left.delete(t));

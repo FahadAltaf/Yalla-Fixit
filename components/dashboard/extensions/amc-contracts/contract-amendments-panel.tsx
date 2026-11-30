@@ -88,6 +88,7 @@ export function ContractAmendmentsPanel({
   contractStatus,
   contractNumber,
   propertyLabel,
+  contractEnd = null,
   onChanged,
   requestKind = null,
   onRequestShown,
@@ -96,6 +97,8 @@ export function ContractAmendmentsPanel({
   contractStatus: string;
   contractNumber: string;
   propertyLabel: string;
+  /** The contract's end date: an early termination never goes past it (29 Nov 2026). */
+  contractEnd?: string | null;
   /** The contract itself may have moved (status, property, client). */
   onChanged: () => void;
   /** DEV-417: End contract on the header asks for this amendment; its request opens on it. */
@@ -219,6 +222,7 @@ export function ContractAmendmentsPanel({
               amendment={a}
               propertyLabel={propertyLabel}
               contractStatus={contractStatus}
+              contractEnd={contractEnd}
               userId={data?.userId ?? ""}
               canApprove={Boolean(data?.canApprove)}
               canOperate={Boolean(data?.canRequest)}
@@ -242,6 +246,7 @@ export function ContractAmendmentsPanel({
         contractId={contractId}
         contractStatus={contractStatus}
         contractNumber={contractNumber}
+        contractEnd={contractEnd}
         canApprove={Boolean(data?.canApprove)}
         /* The contract too (27 Nov 2026): approved and applied in one step, a hold left the header on "Not started" until a reload. */
         onRequested={afterChange}
@@ -268,6 +273,7 @@ function AmendmentItem({
   amendment: a,
   propertyLabel,
   contractStatus,
+  contractEnd,
   userId,
   canApprove,
   canOperate,
@@ -279,6 +285,7 @@ function AmendmentItem({
   amendment: AmendmentRecord;
   propertyLabel: string;
   contractStatus: string;
+  contractEnd: string | null;
   userId: string;
   canApprove: boolean;
   canOperate: boolean;
@@ -343,7 +350,7 @@ function AmendmentItem({
       {a.status === "requested" ? (
         <ChecklistRows
           title={canDecide ? "What to check before approving" : "What the approver checks"}
-          rows={amendmentChecklist(a, { contractStatus, viewerId: userId, today: todayInDubai(), propertyLabel })}
+          rows={amendmentChecklist(a, { contractStatus, viewerId: userId, today: todayInDubai(), propertyLabel, contractEnd })}
         />
       ) : null}
 
@@ -623,6 +630,7 @@ function RequestAmendmentDialog({
   contractId,
   contractStatus,
   contractNumber,
+  contractEnd,
   canApprove,
   onRequested,
 }: {
@@ -633,6 +641,7 @@ function RequestAmendmentDialog({
   contractId: string;
   contractStatus: string;
   contractNumber: string;
+  contractEnd: string | null;
   /** An AMC approver: may approve and apply it in one step (DEV-417, 26 Nov 2026). */
   canApprove: boolean;
   onRequested: () => void;
@@ -775,7 +784,8 @@ function RequestAmendmentDialog({
               {/^\d{4}-\d{2}-\d{2}$/.test(form.noticeOn) ? (
                 <p className="bg-muted/40 rounded-md px-3 py-2 text-sm">
                   Takes effect on{" "}
-                  <span className="font-medium tabular-nums">{formatContractDate(terminationEffective(form.noticeOn, form.terminationOn || null))}</span>.
+                  <span className="font-medium tabular-nums">{formatContractDate(terminationEffective(form.noticeOn, form.terminationOn || null, 30, contractEnd))}</span>
+                  {contractEnd && terminationEffective(form.noticeOn, form.terminationOn || null) > contractEnd ? " (the contract's end date: the notice runs past it)" : ""}.
                   The approver decides whether the reason is accepted. If it is, the client is refunded for the unused part of the contract.
                 </p>
               ) : null}

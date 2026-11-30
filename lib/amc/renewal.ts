@@ -38,6 +38,11 @@ export interface RenewalDraft {
     units: number;
     frequency: number;
     basePrice: number | null;
+    /** Included at no charge last year, and still (29 Nov 2026). */
+    free: boolean;
+    /** Last year's price carried over: the wizard keeps it rather than repricing on today's card. */
+    rateOverride?: boolean;
+    rateOverrideReason?: string;
   }>;
   discountPercent: number;
   /** Contracted services the current catalogue no longer offers. */
@@ -63,15 +68,28 @@ export function buildRenewalDraft(
   const startDate = shiftDays(source.endDate, 1);
   const endDate = defaultEndDate(startDate, term) ?? "";
 
+  /*
+    29 Nov 2026 (Sami, AMC-2026-0007): a free line (the 24/7 hotline) came
+    in without its Free tick and the draft could not be submitted; and the
+    wizard repriced every line on today's rate card, so last year plus 5%
+    (5,312.94) became 5,059.80. Free lines stay free; priced lines keep last
+    year's price with the escalation, marked as a rate set on the proposal.
+  */
+  const reason = escalationPercent ? `Renewal: last year's price plus ${escalationPercent}%` : "Renewal: last year's price";
   const services = source.entitlements
     .filter((e) => offered.has(e.serviceId))
-    .map((e) => ({
-      serviceId: e.serviceId,
-      included: true,
-      units: e.units,
-      frequency: e.frequency,
-      basePrice: e.basePrice === null ? null : Math.round(e.basePrice * (1 + escalationPercent / 100) * 100) / 100,
-    }));
+    .map((e) => {
+      const free = e.basePrice === null && Number(e.contractedPrice ?? 0) === 0;
+      return {
+        serviceId: e.serviceId,
+        included: true,
+        units: e.units,
+        frequency: e.frequency,
+        free,
+        basePrice: free || e.basePrice === null ? null : Math.round(e.basePrice * (1 + escalationPercent / 100) * 100) / 100,
+        ...(free || e.basePrice === null ? {} : { rateOverride: true, rateOverrideReason: reason }),
+      };
+    });
   const droppedServiceIds = source.entitlements
     .filter((e) => !offered.has(e.serviceId))
     .map((e) => e.serviceId);

@@ -26,6 +26,7 @@ import { setContractStatus } from "@/lib/server/amc/contract-state";
 import { cancelVisitsFrom } from "@/lib/server/amc/renewals";
 import { AWAITING_SIGNATURE, PRE_ACTIVATION, canSignInternally, type ContractStatus } from "@/lib/amc/contract-lifecycle";
 
+import { overlappingContracts } from "@/lib/server/amc/contract-overlaps";
 /**
  * One AMC contract: summary, coverage, commercial values, account
  * managers, service levels, the source proposal and the audit trail. The
@@ -101,8 +102,12 @@ export async function GET(_req: NextRequest, ctx: { params: Promise<{ id: string
     }));
     const inForce = contract.displayStatus === "active" || contract.displayStatus === "expiring";
 
+    /* Other live contracts on the property for the same days (29 Nov 2026): shown before activating. */
+    const { data: propertyRow } = await gate.admin.from("amc_contracts").select("property_id").eq("id", id).maybeSingle<{ property_id: string | null }>();
+    const overlaps = await overlappingContracts(gate.admin, { propertyId: propertyRow?.property_id ?? null, startDate: contract.startDate, endDate: contract.endDate, excludeContractId: id });
     return NextResponse.json({
       contract,
+      overlaps,
       ending: endingSoon,
       expiryLabel: expiryLabel(contract, today),
       summary,

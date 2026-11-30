@@ -22,7 +22,7 @@ export const AMENDMENT_LABELS: Record<AmendmentKind, string> = {
   cancellation: "Cancellation",
 };
 export const AMENDMENT_HINTS: Record<AmendmentKind, string> = {
-  scope_change: "A new contract for the extra services, or this one ended and a full new one written (BRD 5.16). Applying opens the new proposal.",
+  scope_change: "A new contract for the extra services, or this one ended and a full new one written. Applying opens the new proposal.",
   property_change: "The contract moves to another address of the same client.",
   hold: "Pauses the contract and its schedule: no visits are offered, confirmed or chased while it is on hold.",
   resume: "Ends the hold. Visits whose window passed during the hold are planned again.",
@@ -71,9 +71,15 @@ const addDays = (date: string, days: number) => new Date(Date.parse(`${date}T00:
 const days = (from: string, to: string) => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / dayMs);
 
 /** Contract clause: termination takes effect 30 days after the notice (or later, if asked). */
-export function terminationEffective(noticeOn: string, requestedEffective: string | null, noticeDays = 30): string {
+export function terminationEffective(noticeOn: string, requestedEffective: string | null, noticeDays = 30, contractEnd: string | null = null): string {
   const earliest = addDays(noticeOn, noticeDays);
-  return requestedEffective && requestedEffective > earliest ? requestedEffective : earliest;
+  const effective = requestedEffective && requestedEffective > earliest ? requestedEffective : earliest;
+  /*
+    29 Nov 2026 (Sami, AMC-C-2026-0004): never past the contract's own end.
+    Notice on 29/11 with 30 days took a contract ending 14/12/2026 to
+    29/12/2026; it ends on its end date instead.
+  */
+  return contractEnd && effective > contractEnd ? contractEnd : effective;
 }
 
 /**
@@ -145,7 +151,7 @@ export interface AmendmentCheck {
  */
 export function amendmentChecklist(
   a: { kind: AmendmentKind; reason: string; requestedBy: string | null; requestedByName: string | null; effectiveOn: string | null; details: Record<string, unknown> },
-  ctx: { contractStatus: string; viewerId: string; today: string; propertyLabel?: string | null },
+  ctx: { contractStatus: string; viewerId: string; today: string; propertyLabel?: string | null; contractEnd?: string | null },
 ): AmendmentCheck[] {
   const d = a.details ?? {};
   const s = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : null);
@@ -182,7 +188,7 @@ export function amendmentChecklist(
   switch (a.kind) {
     case "early_termination": {
       const notice = s(d.noticeOn);
-      const earliest = notice ? terminationEffective(notice, null) : null;
+      const earliest = notice ? terminationEffective(notice, null, 30, ctx.contractEnd ?? null) : null;
       checks.push(
         notice && a.effectiveOn && earliest && a.effectiveOn >= earliest
           ? { key: "notice", label: "Notice period", state: "ok", detail: `Notice ${notice}; takes effect ${a.effectiveOn}, at least 30 days later as the contract asks.` }

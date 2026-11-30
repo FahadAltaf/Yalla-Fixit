@@ -124,7 +124,7 @@ async function detailsFor(admin: Admin, contractId: string, input: AmendmentRequ
       return { details: { to: input.to, clientId: input.clientId ?? null }, effectiveOn: input.effectiveOn };
     case "early_termination": {
       const { contract } = await loadContract(admin, contractId);
-      const effectiveOn = terminationEffective(input.noticeOn, input.effectiveOn ?? null);
+      const effectiveOn = terminationEffective(input.noticeOn, input.effectiveOn ?? null, 30, contract.endDate);
       const received = await receivedSoFar(admin, contractId);
       /* The refund if the reason is accepted as valid; the approver decides. */
       const ifValid = proRataRefund({ grandTotal: contract.grandTotal, received, startDate: contract.startDate, endDate: contract.endDate, effectiveOn, validReason: true });
@@ -419,7 +419,8 @@ async function applyAmendment(admin: Admin, contractId: string, row: Row, actor:
     }
 
     case "early_termination": {
-      const effectiveOn = String(row.effective_on);
+      /* An older request may carry a date past the end (29 Nov 2026): the contract ends on its end date. */
+      const effectiveOn = String(row.effective_on) > contract.endDate ? contract.endDate : String(row.effective_on);
       const received = await receivedSoFar(admin, contractId);
       const refund = proRataRefund({ grandTotal: contract.grandTotal, received, startDate: contract.startDate, endDate: contract.endDate, effectiveOn, validReason: Boolean(details.validReason) });
       const { error } = await admin

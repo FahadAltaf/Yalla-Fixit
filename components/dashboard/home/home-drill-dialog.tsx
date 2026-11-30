@@ -11,7 +11,7 @@ import { DataTable } from "@/components/data-table";
 import { RecordsToolbar } from "@/components/data-table/toolbars/records-toolbar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useDebounce } from "@/hooks/use-debounce";
@@ -192,6 +192,17 @@ export function HomeDrillDialog({ drillKey, fallbackTitle, onClose }: { drillKey
                   }}
                   searchPlaceholder="Search these records…"
                   pageSizes={PAGE_SIZES}
+                  /* Beside Refresh (29 Nov 2026): the footer with Close and this button is gone; the × closes. */
+                  actions={
+                    data ? (
+                      <Button asChild>
+                        <Link href={data.href} onClick={onClose}>
+                          {data.hrefLabel}
+                          <ArrowRight className="size-4" />
+                        </Link>
+                      </Button>
+                    ) : null
+                  }
                 />
               }
               emptyState={
@@ -205,20 +216,6 @@ export function HomeDrillDialog({ drillKey, fallbackTitle, onClose }: { drillKey
           )}
         </div>
 
-        {data ? (
-          /* This popup has no padding of its own, so the footer sits flush instead of reaching out past the edge. */
-          <DialogFooter className="m-0 items-center rounded-none border-t bg-transparent px-6 py-4">
-            <Button variant="outline" onClick={onClose}>
-              Close
-            </Button>
-            <Button asChild>
-              <Link href={data.href} onClick={onClose}>
-                {data.hrefLabel}
-                <ArrowRight className="size-4" />
-              </Link>
-            </Button>
-          </DialogFooter>
-        ) : null}
       </DialogContent>
     </Dialog>
   );

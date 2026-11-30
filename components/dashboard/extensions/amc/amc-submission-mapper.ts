@@ -86,7 +86,7 @@ export function submissionToFormData(submission: AmcDocumentSource): AmcFormData
     /* FR3.3: basePrice has to come back too, or reopening a submission
        silently blanks every price the team entered. */
     serviceRows: submission.services.map(
-      ({ serviceId, included, units, frequency, basePrice, free, equipment, customName, customScope, rateItemId, standardRate, floorRate, promotionId, promotionPercent, belowFloor, rateOverride }) => ({
+      ({ serviceId, included, units, frequency, basePrice, free, equipment, customName, customScope, rateItemId, standardRate, floorRate, promotionId, promotionPercent, belowFloor, rateOverride, rateOverrideReason, rateOverrideBy }) => ({
         serviceId,
         included,
         units,
@@ -103,6 +103,9 @@ export function submissionToFormData(submission: AmcDocumentSource): AmcFormData
         promotionPercent,
         belowFloor,
         ...(rateOverride ? { rateOverride: true } : {}),
+        /* Kept on reopening (29 Nov 2026): without them a rate above the card could not be submitted again. */
+        ...(rateOverride && rateOverrideReason ? { rateOverrideReason } : {}),
+        ...(rateOverride && rateOverrideBy ? { rateOverrideBy } : {}),
         /*
           A submission saved before free rows existed has no flag, and a
           priced row must not come back as a giveaway. False is the right

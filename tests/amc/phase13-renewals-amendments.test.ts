@@ -77,6 +77,14 @@ test("the renewal draft carries the escalation on last year's base prices", () =
   assert.equal(draft.services.find((s) => s.serviceId === "ac-ppm")!.basePrice, 210);
   assert.equal(draft.services.find((s) => s.serviceId === "helpdesk")!.basePrice, null);
   assert.equal(buildRenewalDraft(source, ["ac-ppm"]).services[0].basePrice, 200, "no escalation by default");
+  /* 29 Nov 2026 (Sami, AMC-2026-0007): the free line stays free; the priced one keeps last year's price + 5% through Edit. */
+  const helpdesk = draft.services.find((s) => s.serviceId === "helpdesk")!;
+  assert.equal(helpdesk.free, true);
+  assert.equal(helpdesk.rateOverride, undefined);
+  const ac = draft.services.find((s) => s.serviceId === "ac-ppm")!;
+  assert.equal(ac.free, false);
+  assert.equal(ac.rateOverride, true);
+  assert.equal(ac.rateOverrideReason, "Renewal: last year's price plus 5%");
   assert.equal(draft.customer.startDate, "2027-01-01");
 });
 
@@ -108,6 +116,10 @@ test("early termination: 30 days' notice, a pro-rata refund only with a valid re
   assert.equal(terminationEffective("2026-11-15", null), "2026-12-15");
   assert.equal(terminationEffective("2026-11-15", "2026-12-01"), "2026-12-15", "never earlier than the notice allows");
   assert.equal(terminationEffective("2026-11-15", "2027-01-31"), "2027-01-31");
+  /* 29 Nov 2026 (Sami, AMC-C-2026-0004 ending 14/12/2026): never past the contract's end. */
+  assert.equal(terminationEffective("2026-11-29", null, 30, "2026-12-14"), "2026-12-14");
+  assert.equal(terminationEffective("2026-11-01", null, 30, "2026-12-14"), "2026-12-01", "inside the term it is unchanged");
+  assert.equal(terminationEffective("2026-11-15", "2027-01-31", 30, "2026-12-31"), "2026-12-31");
   const year = { grandTotal: 3650, startDate: "2026-01-01", endDate: "2026-12-31", effectiveOn: "2026-07-01" };
   const valid = proRataRefund({ ...year, received: 3650, validReason: true });
   assert.equal(valid.totalDays, 365);

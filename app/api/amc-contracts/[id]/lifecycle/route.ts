@@ -57,7 +57,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
       case "status":
         /* DEV-417: terminating or calling off goes through an amendment (one approver; in one step when an approver does it). */
         if (body.to === "terminated" || body.to === "cancelled") {
-          return NextResponse.json({ error: "A contract ends through its Amendments tab (DEV-417): an AMC approver ends it there in one step; anyone else asks, and one approver decides." }, { status: 409 });
+          return NextResponse.json({ error: "A contract ends through its Amendments tab: an AMC approver ends it there in one step; anyone else asks, and one approver decides." }, { status: 409 });
         }
         return NextResponse.json(await changeContractStatus(gate.admin, id, body, actor));
     }

@@ -485,7 +485,7 @@ export async function importTrackerContracts(
         eventType: "contract_imported",
         actorId: actor.id,
         actorLabel: actor.label,
-        justification: "DEV-486: import of the department's contract tracker",
+        justification: "Import of the department's contract tracker",
         payload: { source: c.source, importKey: key, synthesized: c.synthesized, client: client.made ? "new" : "existing", visitsDone: visitCount.done, visitsPlanned: visitCount.planned, issues: [...c.issues, ...notes] },
       });
       results.push({ ...base, outcome: "imported", contractId: made.contract, message: [`${visitCount.done} done and ${visitCount.planned} planned visits`, ...notes].join(". ") });

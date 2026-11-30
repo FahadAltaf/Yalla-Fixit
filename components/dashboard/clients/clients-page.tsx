@@ -20,7 +20,7 @@ import { DataTable } from "@/components/data-table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { EmptyState } from "@/components/ui/empty-state";
 import { IdentityCell } from "@/components/ui/entity-avatar";
@@ -38,6 +38,7 @@ import { ActionType, ResourceType } from "@/types/types";
 
 import { ClientDialog } from "./client-dialog";
 
+import { AmcRefreshButton } from "@/components/dashboard/extensions/amc-contracts/refresh-button";
 type LifecycleFilter = "all" | ClientLifecycle;
 
 const LIFECYCLE_OPTIONS: ReadonlyArray<{ value: LifecycleFilter; label: string }> = [
@@ -375,20 +376,19 @@ function ClientPropertiesDialog({ client, onClose }: { client: { id: string; nam
           <DialogTitle>{client ? `${client.name}'s properties` : "Properties"}</DialogTitle>
           <DialogDescription>The addresses on file for this client. Open one for its contract, assets and access rules.</DialogDescription>
         </DialogHeader>
-        {client ? <ClientPropertiesList customerId={client.id} /> : null}
-        <DialogFooter>
-          <Button variant="outline" onClick={onClose}>
-            Close
-          </Button>
-          {client ? (
+        {/* Open client beside Refresh (29 Nov 2026): no footer with Close; the × closes. */}
+        {client ? (
+          <div className="flex justify-end gap-2">
+            <AmcRefreshButton onRefresh={() => undefined} />
             <Button asChild>
               <Link href={clientHref(client.id, "properties")}>
                 <UserRound className="size-4" />
                 Open client
               </Link>
             </Button>
-          ) : null}
-        </DialogFooter>
+          </div>
+        ) : null}
+        {client ? <ClientPropertiesList customerId={client.id} /> : null}
       </DialogContent>
     </Dialog>
   );
