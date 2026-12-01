@@ -207,6 +207,20 @@ export async function fsmFetch(
   };
 }
 
+/**
+ * A date-time in the form Zoho FSM takes: 2026-12-01T13:30:00+00:00, no
+ * milliseconds and an explicit offset. The browser sends toISOString()
+ * (2026-12-01T13:30:00.000Z), and FSM's reschedule answers that with a bare
+ * 500 INTERNAL_ERROR (1 Dec 2026: every board edit of a published appointment
+ * failed this way, while the database's +00:00 form always went through).
+ * Anything that is not a date is passed on untouched for FSM to refuse.
+ */
+export function toFsmDateTime(value: string): string {
+  const ms = Date.parse(value);
+  if (!value || Number.isNaN(ms)) return value;
+  return `${new Date(ms).toISOString().slice(0, 19)}+00:00`;
+}
+
 // Read a single record from a module, returning the unwrapped `data[0]`.
 export async function fsmGetRecord<T = any>(
   token: string,

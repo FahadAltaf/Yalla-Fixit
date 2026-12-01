@@ -13,6 +13,7 @@ import {
   fsmOk,
   fsmResultFromError,
   getFsmContext,
+  toFsmDateTime,
   type FsmResult,
 } from "./fsm-client";
 
@@ -197,8 +198,8 @@ export async function createFsmAppointment(input: CreateAppointmentInput): Promi
       appointmentRecord.Due_Date = input.appointmentDate;
       appointmentRecord.Scheduled_Duration = durationSeconds;
     } else {
-      appointmentRecord.Scheduled_Start_Date_Time = input.scheduledStart;
-      appointmentRecord.Scheduled_End_Date_Time = input.scheduledEnd;
+      appointmentRecord.Scheduled_Start_Date_Time = toFsmDateTime(input.scheduledStart as string);
+      appointmentRecord.Scheduled_End_Date_Time = toFsmDateTime(input.scheduledEnd as string);
     }
 
     const createRes = await fsmFetch(token, "/Service_Appointments", {
@@ -307,8 +308,8 @@ export async function updateFsmAppointment(input: UpdateAppointmentInput): Promi
         body: JSON.stringify({
           data: [
             {
-              Scheduled_Start_Date_Time: input.scheduledStart,
-              Scheduled_End_Date_Time: input.scheduledEnd,
+              Scheduled_Start_Date_Time: toFsmDateTime(input.scheduledStart),
+              Scheduled_End_Date_Time: toFsmDateTime(input.scheduledEnd),
               $Service_Resources: input.serviceResourceIds,
               // Match create: don't hard-fail a reschedule that overlaps
               // another appointment for the same resource.
