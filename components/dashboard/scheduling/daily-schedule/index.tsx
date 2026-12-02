@@ -283,6 +283,7 @@ function describeFsmImport(summary: FsmImportSummary | null | undefined): string
     r.cancelled > 0 ? `${r.cancelled} cancelled` : null,
     r.noWorkOrder > 0 ? `${r.noWorkOrder} with no work order` : null,
     r.noTimes > 0 ? `${r.noTimes} with no scheduled time` : null,
+    (r.amcJob ?? 0) > 0 ? `${r.amcJob} AMC job${r.amcJob === 1 ? "" : "s"}, shown as ${r.amcJob === 1 ? "its" : "their"} AMC entr${r.amcJob === 1 ? "y" : "ies"}` : null,
   ].filter((part): part is string => part !== null);
   return `Zoho FSM has ${summary.scanned} appointment${summary.scanned === 1 ? "" : "s"} for this date; none added (${parts.join(", ")}).`;
 }

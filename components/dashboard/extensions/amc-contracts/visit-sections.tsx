@@ -879,6 +879,20 @@ export function AssignmentSection({ visit: v, canEdit, working, setWorking, chan
   /* Chosen technicians still without a mobile login (the crew list creates them). */
   const [missingLogins, setMissingLogins] = useState(0);
   const ids = { date: useId(), time: useId(), duration: useId(), reason: useId(), override: useId() };
+  /*
+    Opens on the booked crew, lead first, and the reason already given, so
+    Find technicians keeps them while they are free. It opened empty, and the
+    suggestion replaced the booked technician (2 Dec 2026).
+  */
+  const [seeded, setSeeded] = useState(false);
+  if (editing !== seeded) {
+    setSeeded(editing);
+    if (editing) {
+      const crew = v.technicians.map((t) => t.fsmId);
+      setPicked(v.leadTechnicianId && crew.includes(v.leadTechnicianId) ? [v.leadTechnicianId, ...crew.filter((id) => id !== v.leadTechnicianId)] : crew);
+      setOverride(v.assignmentNote ?? "");
+    }
+  }
 
   const plannable = PLANNABLE_STATUSES.includes(v.status);
   /* The header's Edit -> Date, time and crew, and the Client tab's Change the date (30 Nov 2026). */
@@ -911,8 +925,7 @@ export function AssignmentSection({ visit: v, canEdit, working, setWorking, chan
       async () => {
         const data = await visitsService.suggest(v.id, date, time, minutes);
         setSuggestion({ key: slotKey, data });
-        setPicked(data.suggested.technicianIds);
-        setOverride("");
+        /* Nobody is picked for the person: the search only marks who is suggested and who is blocked (2 Dec 2026, the user). */
         if (data.candidates.length === 0) toast.warning("Nobody competent is free at that time.");
       },
       "Could not find technicians.",

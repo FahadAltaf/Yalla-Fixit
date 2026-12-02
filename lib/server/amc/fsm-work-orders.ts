@@ -129,7 +129,13 @@ export async function serviceFor(admin: Admin, token: string, amcServiceId: stri
   const fromEnv = (kind === "ppm" ? process.env.AMC_FSM_PPM_SERVICE_ID : process.env.AMC_FSM_CALL_OUT_SERVICE_ID)?.trim();
   if (fromEnv) return fromEnv;
   const items = await fsmServices(token);
-  const patterns = kind === "ppm" ? [/AMC.*PLANNED PREVENTIVE/i, /planned preventive/i, /\bPPM\b/i] : [/AMC.*CALL ?OUT/i, /call ?out/i, /emergency/i, /AMC Additional Work/i, /Various Maintenance Work/i];
+  /*
+    Only names that mean the kind of job. A bare /emergency/ took "Replacement
+    of Emergency Light" for an AC call out (2 Dec 2026): FSM's catalogue is
+    full of one-off services, so an unmapped call out goes under the general
+    maintenance service until its AMC service is mapped.
+  */
+  const patterns = kind === "ppm" ? [/AMC.*PLANNED PREVENTIVE/i, /planned preventive/i, /\bPPM\b/i] : [/AMC.*CALL ?OUT/i, /\bcall ?outs?\b/i, /AMC.*emergency/i, /AMC Additional Work/i, /Various Maintenance Work/i];
   for (const p of patterns) {
     const hit = items.find((s) => p.test(s.name));
     if (hit) return hit.id;
@@ -458,11 +464,16 @@ function startOfToday(): number {
 }
 
 /** A step of FSM's blueprint by name ("Cancel"); done when it is not offered because it already happened. */
-async function cancelInFsm(token: string, module: "Work_Orders" | "Service_Appointments", recordId: string): Promise<{ done: boolean; reason?: string }> {
+/*
+  FSM's Cancel step carries a Notes task: sent without a note it is refused
+  ("Transition tasks data not found in custom data", 2 Dec 2026, a visit
+  taken off the board). The reason goes in as that note.
+*/
+async function cancelInFsm(token: string, module: "Work_Orders" | "Service_Appointments", recordId: string, reason: string): Promise<{ done: boolean; reason?: string }> {
   const current = (await fsmGetRecord<Row>(token, module, recordId)).record;
   if (!current || CANCELLED.test(String(current.Status ?? ""))) return { done: true };
   if (COMPLETED.test(String(current.Status ?? ""))) return { done: false, reason: `it is already ${String(current.Status)} in FSM` };
-  return blueprintTransition(token, module, recordId, /^cancel$/i, undefined, "cancel");
+  return blueprintTransition(token, module, recordId, /^cancel$/i, { Notes: `${reason} (YFI portal).` }, "cancel");
 }
 
 async function addAppointmentNote(token: string, appointmentId: string, workOrderId: string, kind: AmcJobKind, id: string, ref: string): Promise<void> {
@@ -498,12 +509,12 @@ async function follow(admin: Admin, kind: AmcJobKind, id: string, actor: Actor, 
     if (!appointmentId && !(want.cancelWorkOrder && workOrderId)) return { ok: true, state: "skipped", message: "Nothing in FSM to cancel.", key };
     const token = await getFsmAccessToken(admin);
     if (appointmentId) {
-      const r = await cancelInFsm(token, "Service_Appointments", appointmentId);
+      const r = await cancelInFsm(token, "Service_Appointments", appointmentId, want.reason);
       if (!r.done) return { ok: false, state: "failed", message: `Appointment ${str(rec.fsm_appointment_name) ?? appointmentId} not cancelled in FSM: ${r.reason ?? "FSM refused"}.`, key };
       await admin.from(TABLE[kind]).update({ fsm_appointment_id: null, fsm_appointment_name: null }).eq("id", id);
     }
     if (want.cancelWorkOrder && workOrderId) {
-      const r = await cancelInFsm(token, "Work_Orders", workOrderId);
+      const r = await cancelInFsm(token, "Work_Orders", workOrderId, want.reason);
       if (!r.done) return { ok: false, state: "failed", message: `Work order ${str(rec.fsm_work_order_name) ?? workOrderId} not cancelled in FSM: ${r.reason ?? "FSM refused"}.`, key };
     }
     return { ok: true, state: "cancelled", message: want.reason, key };
@@ -534,7 +545,11 @@ async function follow(admin: Admin, kind: AmcJobKind, id: string, actor: Actor, 
 
   if (appointmentId) {
     const moved = await updateFsmAppointment({ appointmentId, scheduledStart: want.start, scheduledEnd: want.end, serviceResourceIds: want.crew, correlationId: id });
-    if (moved.ok) return { ok: true, state: "rescheduled", workOrderName: wo.name, appointmentName: str(rec.fsm_appointment_name), key };
+    if (moved.ok) {
+      /* A move renumbers the visits: the same work order and appointment take the new number. */
+      await renameInFsm(token, job).catch(() => undefined);
+      return { ok: true, state: "rescheduled", workOrderName: wo.name, appointmentName: str(rec.fsm_appointment_name), key };
+    }
     /* Cancelled or gone in FSM: a new appointment is booked on the work order. */
     if (moved.status !== 409 && moved.status !== 404) return { ok: false, state: "failed", message: resultMessage(moved), key };
   }
@@ -597,6 +612,59 @@ export function queueAmcJobBooking(admin: Admin, kind: AmcJobKind, ids: readonly
       await syncAmcJobBooking(admin, kind, id, actor).catch((e) =>
         console.error(`[amc] FSM appointment for ${kind} ${id} failed:`, e instanceof Error ? e.message : e),
       );
+    }
+  };
+  try {
+    after(run);
+  } catch {
+    void run();
+  }
+}
+
+/**
+ * The job's work order and appointment named for it again: a visit's number
+ * follows the dates, so a move or an added visit renumbers it (V1 became V2
+ * while FSM still read "AMC PPM V1", 2 Dec 2026). Only through the FSM ids
+ * kept on the job: nothing is ever made here, and a cancelled or finished
+ * record is left as it is.
+ */
+async function renameInFsm(token: string, job: Job): Promise<string[]> {
+  const renamed: string[] = [];
+  const workOrderId = str(job.rec.fsm_work_order_id);
+  if (workOrderId) {
+    const summary = String(workOrderFields(job.facts).Summary);
+    const wo = await readWorkOrder(token, workOrderId);
+    const status = String(wo?.Status ?? "");
+    if (wo && wo.Summary !== summary && !CANCELLED.test(status) && !COMPLETED.test(status)) {
+      const res = await fsmFetch(token, `/Work_Orders/${encodeURIComponent(workOrderId)}`, { method: "PUT", body: JSON.stringify({ data: [{ Summary: summary }] }) });
+      if (res.ok) renamed.push(str(wo.Name) ?? workOrderId);
+    }
+  }
+  const appointmentId = str(job.rec.fsm_appointment_id);
+  if (appointmentId) {
+    const summary = appointmentSummary(job);
+    const got = await fsmGetRecord<Row>(token, "Service_Appointments", appointmentId);
+    const ap = got.ok ? (got.record ?? null) : null;
+    const status = String(ap?.Status ?? "");
+    if (ap && ap.Summary !== summary && !CANCELLED.test(status) && !COMPLETED.test(status)) {
+      const res = await fsmFetch(token, `/Service_Appointments/${encodeURIComponent(appointmentId)}`, { method: "PUT", body: JSON.stringify({ data: [{ Summary: summary }] }) });
+      if (res.ok) renamed.push(str(ap.Name) ?? appointmentId);
+    }
+  }
+  return renamed;
+}
+
+/** After the caller has answered: renumbered jobs' FSM work orders and appointments take their new numbers. */
+export function queueAmcJobRenames(admin: Admin, kind: AmcJobKind, ids: readonly string[]): void {
+  if (!amcFsmJobsEnabled() || !ids.length) return;
+  const run = async () => {
+    for (const id of [...new Set(ids)]) {
+      await oneAtATime(`${kind}:${id}`, async () => {
+        const job = await loadJob(admin, kind, id, "book");
+        if ("error" in job || (!str(job.rec.fsm_work_order_id) && !str(job.rec.fsm_appointment_id))) return;
+        if (!(await fsmClientWritesReady(admin))) return;
+        await renameInFsm(await getFsmAccessToken(admin), job);
+      }).catch((e) => console.error(`[amc] FSM names for ${kind} ${id} not updated:`, e instanceof Error ? e.message : e));
     }
   };
   try {

@@ -220,6 +220,7 @@ test("the client report: residential or commercial opening, visits with photos, 
     visitsRemaining: [{ visitNo: 3, windowStart: "2026-09-01", windowEnd: "2026-09-15" }],
     callOuts: [{ number: "CO-2026-0001", priority: "emergency", issue: "No cooling", reportedAt: "2026-05-01T20:00:00Z", attendedAt: "2026-05-01T21:00:00Z", covered: true, slaMet: true }],
     additionalWork: [{ number: "AW-2026-0001", finding: "Corroded valve", status: "paid", total: 422.73 }],
+    financials: true,
     asOf: "2026-11-15",
   };
   const html = clientReportHtml(report);

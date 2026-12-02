@@ -63,3 +63,12 @@ test("the migration lets the board hold a site visit, and only widens the check"
   const statements = sql.split("\n").filter((l) => !l.trim().startsWith("--")).join("\n");
   assert.doesNotMatch(statements, /\b(delete|update|insert|drop table|drop column)\b/i);
 });
+
+test("an AMC job's own FSM appointment is not pulled onto the board beside its AMC entry (2 Dec 2026)", () => {
+  const src = readFileSync(path.join(process.cwd(), "lib/server/zoho/import-appointments.ts"), "utf8");
+  for (const table of ["amc_visits", "amc_call_outs", "amc_additional_works"]) assert.ok(src.includes(`"${table}"`), table);
+  assert.match(src, /if \(amcOwned\.has\(appointment\.id\)\) \{\s*skips\.amcJob \+= 1;\s*continue;/);
+  /* A copy pulled before, and not edited on the board, is taken off. */
+  assert.match(src, /e\.needs_sync !== true &&\s*amcOwned\.has\(e\.fsm_appointment_id as string\)/);
+  assert.match(src, /event_type: "fsm_amc_job_copies_removed"/);
+});

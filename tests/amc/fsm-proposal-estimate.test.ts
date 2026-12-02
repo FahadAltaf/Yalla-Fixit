@@ -117,3 +117,9 @@ test("the share dialog asks for the number first, so the PDF carries it", () => 
   assert.match(actions, /proposalNumber\(/);
   assert.match(read("modules/amc-submissions/services/amc-submissions-service.ts"), /number_only: true/);
 });
+
+test("the contract line takes FSM's Standard Rate by name: FSM's service record has no percentage (2 Dec 2026)", () => {
+  const src = readFileSync(path.join(process.cwd(), "lib/server/amc/fsm-proposal-estimate.ts"), "utf8");
+  assert.match(src, /tax\.Tax_Percentage != null \? Number\(tax\.Tax_Percentage\) === 5 : \/standard\/i\.test\(String\(tax\.Tax_Name \?\? ""\)\)/);
+  assert.doesNotMatch(src, /tax && Number\(tax\.Tax_Percentage\) === 5 \? tax : null/);
+});

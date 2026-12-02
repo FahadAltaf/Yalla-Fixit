@@ -4,6 +4,7 @@
   The old proposal template's commercial terms went with it.
 */
 import { AMC_SERVICES } from "./amc-constants";
+import { coveredFirst } from "@/lib/amc/covered-services";
 import { contractTermMonths } from "./amc-date-utils";
 import {
   computeServiceRowPrice,
@@ -41,7 +42,8 @@ export function buildProposalServiceRows(
     frequencyRows.map((row) => [row.serviceId, row.frequency]),
   );
 
-  return data.serviceRows
+  /* The hotline and the covered call outs first, as the contract and the editor show them (2 Dec 2026). */
+  return coveredFirst(data.serviceRows)
     .filter((row) => row.included && frequencyById.has(row.serviceId))
     .map((row) => {
       const service = services.find((item) => item.id === row.serviceId);

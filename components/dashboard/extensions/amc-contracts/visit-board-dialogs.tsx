@@ -174,10 +174,9 @@ export function PlaceDialog({ open, onOpenChange, onDone, reload, request, techn
         if (stale) return;
         setAnswer({ query, data, error: null });
         setDuration((d) => d || String(data.durationMinutes));
-        /* Keep who was picked (or dropped on) while they can still take it; else the suggested crew. */
-        const free = new Set(data.candidates.map((c) => c.fsmId));
-        const kept = query.keep.filter((id) => free.has(id));
-        setSelected(kept.length ? kept : data.suggested.technicianIds);
+        /* Who was picked, or the row the visit was dropped on, stays as chosen. */
+        /* Nobody is picked for the person: the search only marks who is suggested and who is blocked (2 Dec 2026, the user). */
+        setSelected(query.keep);
       },
       (e) => !stale && setAnswer({ query, data: null, error: errorText(e, "Could not find technicians.") }),
     );
@@ -203,7 +202,8 @@ export function PlaceDialog({ open, onOpenChange, onDone, reload, request, techn
   const suggested = suggestion?.suggested.technicianIds ?? [];
   const covered = new Set(candidates.filter((c) => selected.includes(c.fsmId)).flatMap((c) => c.covers));
   const uncovered = (suggestion?.trades ?? []).filter((t) => !covered.has(t));
-  const differs = suggested.length > 0 && !sameSet(selected, suggested);
+  /* Only once someone is chosen: an empty crew asks for a choice, not a reason. */
+  const differs = selected.length > 0 && suggested.length > 0 && !sameSet(selected, suggested);
   const outside = visit !== null && isIsoDate(day) && !inWindow(visit, day);
   const needsReason = outside || asked.reason;
   const needsOverride = differs || asked.overrideReason;

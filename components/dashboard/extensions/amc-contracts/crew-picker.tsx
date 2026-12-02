@@ -46,9 +46,10 @@ export function crewOptions(s: SuggestionBase & ({ candidates: TechnicianFit[]; 
 
 const sameSet = (a: string[], b: string[]) => a.length === b.length && a.every((id) => b.includes(id));
 
+
 /** The chosen crew is not the suggested one (a reason is then asked for). */
 export const differsFromSuggested = (picked: string[], options: CrewOptions | null) =>
-  options !== null && options.suggestedIds.length > 0 && !sameSet(picked, options.suggestedIds);
+  options !== null && picked.length > 0 && options.suggestedIds.length > 0 && !sameSet(picked, options.suggestedIds);
 
 /** Chosen technicians the options know have no login yet (13 Nov 2026). */
 export const crewWithoutLogin = (picked: string[], options: CrewOptions | null, linkedNow: ReadonlySet<string> = new Set()) =>

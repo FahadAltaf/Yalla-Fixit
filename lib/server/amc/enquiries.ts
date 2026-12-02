@@ -969,7 +969,8 @@ export async function followProposalStages(
   admin: Admin,
   config: Pick<AmcConfig, "enquiries">,
   rows: Array<{ id: string; stage: string; submission_id: string | null }>,
-  actor: Actor | null = null,
+  /* A client answering on the link has no portal id. */
+  actor: { id: string | null; label: string | null } | null = null,
 ): Promise<Map<string, { stage: string; at: string; lostReason: string | null; lostNotes: string | null }>> {
   const moved = new Map<string, { stage: string; at: string; lostReason: string | null; lostNotes: string | null }>();
   try {
@@ -1036,7 +1037,7 @@ export async function followProposalStages(
 }
 
 /** The enquiries of one proposal moved to match it (after a proposal step). Never throws. */
-export async function followProposalStage(admin: Admin, submissionId: string, actor: Actor | null = null): Promise<void> {
+export async function followProposalStage(admin: Admin, submissionId: string, actor: { id: string | null; label: string | null } | null = null): Promise<void> {
   try {
     const { data: p } = await admin.from("amc_submissions").select("id, enquiry_id").eq("id", submissionId).maybeSingle<Row>();
     const enquiryId = str(p?.enquiry_id);

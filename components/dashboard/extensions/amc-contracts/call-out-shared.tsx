@@ -791,9 +791,11 @@ export function ActionFormDialog({
 /** Opens ActionFormDialog by request; render `dialog` once in the screen. */
 export function useActionForm() {
   const [state, setState] = useState<{ open: boolean; request: ActionFormRequest | null; key: number }>({ open: false, request: null, key: 0 });
+  /* Its own key prefix: two of these side by side (the visit page) both started at key 0. */
+  const instance = useId();
   const ask = (request: ActionFormRequest) => setState((s) => ({ open: true, request, key: s.key + 1 }));
   const dialog = (
-    <ActionFormDialog key={state.key} open={state.open} request={state.request} onOpenChange={(open) => !open && setState((s) => ({ ...s, open: false }))} />
+    <ActionFormDialog key={`${instance}-${state.key}`} open={state.open} request={state.request} onOpenChange={(open) => !open && setState((s) => ({ ...s, open: false }))} />
   );
   return { ask, dialog };
 }

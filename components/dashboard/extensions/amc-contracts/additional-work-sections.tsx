@@ -739,6 +739,20 @@ export function WorkScheduleSection({ data, working, setWorking, changed }: Work
   const [override, setOverride] = useState("");
   const ids = { date: useId(), time: useId(), duration: useId(), override: useId() };
   const [editing, setEditing] = useState(false);
+  /*
+    Opens on the booked crew, lead first, and the reason already given, so
+    Find technicians keeps them while they are free. It opened empty, and the
+    suggestion replaced the booked technician (2 Dec 2026).
+  */
+  const [seeded, setSeeded] = useState(false);
+  if (editing !== seeded) {
+    setSeeded(editing);
+    if (editing) {
+      const lead = slot.leadTechnicianId ?? slot.technicianIds[0] ?? null;
+      setPicked(lead && slot.technicianIds.includes(lead) ? [lead, ...slot.technicianIds.filter((id) => id !== lead)] : slot.technicianIds);
+      setOverride(slot.assignmentNote ?? "");
+    }
+  }
 
   /* Before approval too (19 Nov 2026), as a call out once logged: planned now, scheduled when the client approves. */
   const beforeApproval = w.status === "identified" || w.status === "quotation_prepared" || w.status === "shared";
@@ -751,7 +765,8 @@ export function WorkScheduleSection({ data, working, setWorking, changed }: Work
   const fresh = suggestion?.key === slotKey ? suggestion.data : null;
   const options = fresh ? crewOptions(fresh) : null;
   const suggestedIds = fresh?.suggested.technicianIds ?? [];
-  const differs = fresh !== null && !sameSet(picked, suggestedIds);
+  /* Only once someone is chosen: an empty crew asks for a choice, not a reason. */
+  const differs = fresh !== null && picked.length > 0 && !sameSet(picked, suggestedIds);
   const reasonRequired = differs && suggestedIds.length > 0;
   const reasonMissing = reasonRequired && override.trim().length < 3;
 
@@ -761,8 +776,7 @@ export function WorkScheduleSection({ data, working, setWorking, changed }: Work
       async () => {
         const result = await additionalWorksService.suggest(w.id, date, time, minutes);
         setSuggestion({ key: slotKey, data: result });
-        setPicked(result.suggested.technicianIds);
-        setOverride("");
+        /* Nobody is picked for the person: the search only marks who is suggested and who is blocked (2 Dec 2026, the user). */
         if (!result.fits.some((f) => f.blockers.length === 0)) toast.warning("Nobody can be picked at that time: everyone is on leave or cannot take this work.");
       },
       "Could not find technicians.",

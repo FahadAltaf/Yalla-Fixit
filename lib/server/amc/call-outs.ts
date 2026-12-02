@@ -253,7 +253,14 @@ export async function createCallOut(admin: Admin, input: CallOutCreateInput, act
       on_site_contact_name: input.onSiteContactName,
       on_site_contact_phone: input.onSiteContactPhone,
       coverage,
-      coverage_reasons: [...preview.reasons, ...preview.chargeableExtras],
+      /*
+        Booked as covered by decision: that reason first, so "Covered" is not
+        shown over "The AMC does not include call outs of this kind" alone
+        (2 Dec 2026). The rule's own reasons stay after it, for the record.
+      */
+      coverage_reasons: overrideReason
+        ? [`Covered by decision: ${overrideReason.replace(/\.$/, "")}.`, ...preview.reasons.filter((r) => !/^chargeable\.?$/i.test(r.trim())), ...preview.chargeableExtras]
+        : [...preview.reasons, ...preview.chargeableExtras],
       coverage_override_reason: overrideReason,
       coverage_override_by: overrideReason ? actor.id : null,
       sla_attend_due_at: preview.sla.attendDueAt,

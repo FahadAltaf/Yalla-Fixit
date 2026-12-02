@@ -308,7 +308,7 @@ export function useAmcActions({ onChanged }: { onChanged: () => void | Promise<v
     fileFormat: "pdf" | "docx",
     draft = false,
   ) => {
-    const label = documentType === "proposal" ? "proposal" : draft ? "draft contract" : "contract";
+    const label = `${draft ? "draft " : ""}${documentType === "proposal" ? "proposal" : "contract"}`;
     setDownloadingId(listRow.id);
     const toastId = toast.loading(
       `Preparing the ${label} (${fileFormat === "pdf" ? "PDF" : "Word"})…`,

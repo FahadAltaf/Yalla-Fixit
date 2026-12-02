@@ -626,6 +626,9 @@ export async function renumberVisits(admin: Admin, contractId: string): Promise<
     const { error: setError } = await admin.from("amc_visits").update({ visit_no: no, updated_at: now }).eq("id", id);
     if (setError) throw fail(setError);
   }
+  /* Their FSM work orders and appointments, found by the ids kept on each visit, take the new numbers. */
+  const { queueAmcJobRenames } = await import("@/lib/server/amc/fsm-work-orders");
+  queueAmcJobRenames(admin, "ppm", moves.map(([id]) => id));
 }
 
 async function runPpmAction(admin: Admin, contractId: string, action: PpmAction, actor: Actor, config: AmcConfig): Promise<{ ok: true; changed?: number }> {

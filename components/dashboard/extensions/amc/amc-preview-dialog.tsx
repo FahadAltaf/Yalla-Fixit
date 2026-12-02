@@ -54,14 +54,21 @@ export function AmcPreviewDialog({
   documentType: AmcDocumentType;
   onDocumentTypeChange: (documentType: AmcDocumentType) => void;
   data: Record<AmcDocumentType, AmcComputedData>;
-  /* draft: the contract before the client approved, with a "Draft" watermark (1 Dec 2026). */
+  /* draft: a document before the client approved, with a "Draft" watermark on every page (1-2 Dec 2026). */
   onDownload?: (documentType: AmcDocumentType, format: "pdf" | "docx", draft?: boolean) => void;
   downloading?: boolean;
-  /** False until the client approves the proposal: the proposal only, no contract tab. */
+  /**
+   * False until the client approves the proposal. The contract can still be
+   * opened and read, but only downloads as a draft (2 Dec 2026, the user:
+   * "if proposal open then we can download proposal draft, if contract open
+   * then we can download contract draft").
+   */
   contractAvailable?: boolean;
 }) {
-  const shown: AmcDocumentType = contractAvailable ? documentType : "proposal";
-  const label = shown === "proposal" ? "proposal" : "contract";
+  const shown: AmcDocumentType = documentType;
+  const label = shown === "proposal" ? "proposal" : contractAvailable ? "contract" : "draft contract";
+  /* The final contract exists only once the client approved; before that, a draft of it. */
+  const finalFiles = shown === "proposal" || contractAvailable;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -82,20 +89,18 @@ export function AmcPreviewDialog({
             <DialogDescription>
               {contractAvailable
                 ? "Exactly what the client receives. Switch between the proposal and the contract."
-                : "Exactly what the client receives. The contract shows once the client approves the proposal."}
+                : "Exactly what the client receives. The contract is a draft until the client approves the proposal."}
             </DialogDescription>
           </div>
           <div className="flex shrink-0 flex-wrap items-center gap-3">
-            {contractAvailable ? (
-              <PillTabs<AmcDocumentType>
-                value={documentType}
-                onChange={onDocumentTypeChange}
-                tabs={[
-                  { value: "proposal", label: "Proposal" },
-                  { value: "contract", label: "Contract" },
-                ]}
-              />
-            ) : null}
+            <PillTabs<AmcDocumentType>
+              value={documentType}
+              onChange={onDocumentTypeChange}
+              tabs={[
+                { value: "proposal", label: "Proposal" },
+                { value: "contract", label: contractAvailable ? "Contract" : "Contract (draft)" },
+              ]}
+            />
             {onDownload ? (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
@@ -110,16 +115,30 @@ export function AmcPreviewDialog({
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
-                  <DropdownMenuItem onClick={() => onDownload(shown, "pdf")}>
-                    <FileText className="size-4" />
-                    PDF
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => onDownload(shown, "docx")}>
-                    <FileType className="size-4" />
-                    Word (.docx)
-                  </DropdownMenuItem>
-                  {/* Before approval, the contract to read through, marked Draft on every page (1 Dec 2026). */}
-                  {!contractAvailable ? (
+                  {finalFiles ? (
+                    <>
+                      <DropdownMenuItem onClick={() => onDownload(shown, "pdf")}>
+                        <FileText className="size-4" />
+                        PDF
+                      </DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => onDownload(shown, "docx")}>
+                        <FileType className="size-4" />
+                        Word (.docx)
+                      </DropdownMenuItem>
+                    </>
+                  ) : null}
+                  {/*
+                    Before approval, a draft of the document that is open,
+                    marked Draft on every page: the proposal's draft on the
+                    proposal, the contract's on the contract (1-2 Dec 2026).
+                  */}
+                  {!contractAvailable && shown === "proposal" ? (
+                    <DropdownMenuItem onClick={() => onDownload("proposal", "pdf", true)}>
+                      <FileText className="size-4" />
+                      Draft proposal (PDF)
+                    </DropdownMenuItem>
+                  ) : null}
+                  {!contractAvailable && shown === "contract" ? (
                     <DropdownMenuItem onClick={() => onDownload("contract", "pdf", true)}>
                       <FileText className="size-4" />
                       Draft contract (PDF)
