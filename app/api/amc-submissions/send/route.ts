@@ -8,6 +8,7 @@ import { readAmcConfig } from "@/lib/server/amc/config";
 import { proposalValidUntil } from "@/lib/amc/proposal-rules";
 import { contractShareTexts, proposalShareTexts, recordSend, whatsappMessages } from "@/lib/server/amc/proposal-share";
 import { contractSent } from "@/lib/server/amc/contract-lifecycle";
+import { ensureProposalFsmNumber, queueProposalEstimateStatus } from "@/lib/server/amc/fsm-proposal-estimate";
 import { canUseAmc } from "@/components/dashboard/extensions/amc/amc-constants";
 import { canApproveAmc } from "@/components/dashboard/extensions/amc/amc-settings";
 import { proposalRights } from "@/lib/amc/proposal-team";
@@ -87,6 +88,12 @@ const sendSchema = z.object({
     .optional(),
   /* Accepted for compatibility; the server names the file itself. */
   pdf_filename: z.string().max(200).optional(),
+  /*
+    2 Dec 2026: every check of a send, then the proposal's number from Zoho
+    FSM, and nothing sent. The share dialog asks this first, so the PDF it
+    builds for the email carries the number the client will see.
+  */
+  number_only: z.boolean().default(false),
 });
 
 const SELECT =
@@ -205,6 +212,7 @@ export async function POST(req: NextRequest) {
     pdf_base64: pdfBase64,
     recipients: chosen,
     cc_owner: ccOwner,
+    number_only: numberOnly,
   } = parsed.data;
   const admin = await createAdminServerClient();
   const actorLabel = profile.full_name ?? profile.email ?? null;
@@ -366,6 +374,32 @@ export async function POST(req: NextRequest) {
     }
   }
 
+  /*
+    The proposal number from Zoho FSM (2 Dec 2026, the user): on its first
+    share the client is put into FSM and the proposal takes its estimate's
+    number; a later version shared takes its revision's. Nothing changes
+    when it is switched off. When it is on and FSM refuses, nothing is sent,
+    so the number the client sees is never replaced afterwards.
+  */
+  let numberChanged = false;
+  if (document === "proposal") {
+    const numbered = await ensureProposalFsmNumber(admin, id, { id: profile.id, label: actorLabel });
+    if (!numbered.ok && numbered.state !== "off" && numbered.state !== "not_migrated") {
+      await auditRefusal("no proposal number from Zoho FSM", { state: numbered.state, reason: numbered.message });
+      return NextResponse.json({ error: `Not shared: ${numbered.message}` }, { status: numbered.state === "busy" ? 409 : 502 });
+    }
+    if (numbered.ok && numbered.changed) {
+      numberChanged = true;
+      /* The share dialog asks for the number first, so this is only a send that skipped it: its PDF carries the old number. */
+      if (deliver === "email" && pdfBase64) {
+        return NextResponse.json({ error: `The proposal is now ${numbered.number}, Zoho FSM's number. Send it again so the PDF carries it.`, proposal_number: numbered.number }, { status: 409 });
+      }
+      existing.proposal_number = numbered.number;
+      existing.customer = { ...((existing.customer ?? {}) as Record<string, unknown>), proposalNumber: numbered.number };
+    }
+  }
+  if (numberOnly) return NextResponse.json({ proposal_number: existing.proposal_number ?? null, changed: numberChanged });
+
   const token = mintLinkToken();
   /*
     A proposal's link lasts as long as the proposal is valid (Pipeline and
@@ -438,6 +472,9 @@ export async function POST(req: NextRequest) {
       console.warn("[amc:send] validity date not set:", validityError instanceof Error ? validityError.message : validityError);
     }
   }
+
+  /* The FSM estimate marked sent, after this answer (2 Dec 2026). */
+  if (document === "proposal") queueProposalEstimateStatus(admin, id);
 
   /* Recorded for the owner when someone else sent it (only the owner can
      today, so this writes nothing yet). No client link in it. */

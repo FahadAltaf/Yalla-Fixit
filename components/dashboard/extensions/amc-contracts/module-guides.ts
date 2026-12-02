@@ -186,6 +186,7 @@ export const MODULE_GUIDES: Record<ModuleKey, Guide> = {
       "Terminate, Call off and Cancel need an AMC approver. Hold and Resume can also be done by the owner.",
       "What the contract says about the client and property is kept as signed; today's records may differ.",
       "Allowances reset every contract year.",
+      "Checklists: each service with planned visits has the contract's own list, copied from AMC configuration the first time it is opened. The owner, an approver or AMC Operations adds, changes, reorders or removes items; the technician ticks every item on each visit, with a photo where the item asks for one, and the service report lists them.",
     ],
     settings: [
       { section: "contracts", key: "minimumTermMonths" },
@@ -495,18 +496,34 @@ export const MODULE_GUIDES: Record<ModuleKey, Guide> = {
   },
 
   fsmMapping: {
-    title: "FSM service mapping",
-    summary: "Which Zoho FSM service each AMC service is. FSM work is matched to a contract's services through this link.",
-    who: "AMC approvers change it; anyone with access can view it.",
+    title: "FSM mapping",
+    summary: "Everything the portal sends to Zoho FSM in one place: what was sent, what FSM refused and why, the switches that decide what is sent, and the service mapping.",
+    who: "Anyone with AMC FSM mapping can view it. Sending a record again needs the rights on that record; Send all again needs an AMC approver.",
     steps: [
-      { title: "Find the service", detail: "Search, or filter by Mapped, Inactive or Unmapped." },
-      { title: "Edit", detail: "Find from a work order (e.g. WO731, then pick its service line), or type the FSM service id and name." },
-      { title: "Activate", detail: "Tick Active (used to match FSM work) and Save. Remove mapping deletes the link." },
+      { title: "Overview", detail: "The sync options switched on for this server, the database setup each part needs, the FSM ids used, and what goes to FSM when. Test connection reads FSM once and changes nothing." },
+      { title: "Jobs", detail: "Every planned visit, call out and additional work with its FSM work order and appointment. Filter by FSM refused or Not in step, then Send to FSM again from the row, or Send all again." },
+      { title: "Estimates", detail: "Proposals shared with the client and call out or additional work quotations, with their FSM estimate number and status. Sync status to FSM, or Create in FSM for a quotation not there yet." },
+      { title: "Clients & contracts", detail: "Whether each contract's client is in FSM and whether the contract was written into its Contract slot. Put client in FSM, or Write contract to FSM again." },
+      { title: "Services", detail: "Which FSM service each AMC service is: find from a work order (e.g. WO731) or type the FSM service id; tick Active and Save." },
+      { title: "History", detail: "Every send to FSM, newest first, with the result and FSM's reason when it refused." },
+    ],
+    explain: [
+      {
+        title: "Job states",
+        items: [
+          "Booked for the crew: FSM has the same day, time and crew as the portal.",
+          "Not in step: changed in the portal (scheduled, moved, crew changed, taken off the schedule or closed) but FSM was not told yet.",
+          "FSM refused: the last send failed; the reason is shown under the state.",
+          "Completed in FSM: closed in the portal and completed in FSM.",
+          "Not sent: nothing for FSM yet (no date or crew), or in the past and never booked: it goes to FSM when it is closed.",
+        ],
+      },
     ],
     rules: [
-      "An unmapped or inactive service means FSM work for it cannot be matched: the coverage check says so and the contract shows a warning.",
-      "Nothing is matched by name; only the FSM service id counts.",
-      "Usage from FSM work is confirmed by a person; it is never taken off the allowance on its own.",
+      "Opening the page never calls FSM; it shows what the portal stored when it last sent.",
+      "Every send asks first and changes Zoho FSM. A server with ZOHO_FSM=read (local) sends nothing.",
+      "A refused send is not retried on its own: send it again from here or from the record's page.",
+      "An unmapped or inactive service means FSM work for it cannot be matched; nothing is matched by name.",
     ],
   },
 
@@ -531,7 +548,8 @@ export const MODULE_GUIDES: Record<ModuleKey, Guide> = {
     who: "Management sets approval and payment thresholds; AMC Configuration Edit changes the rest.",
     steps: [
       { title: "Named people", detail: "Everyone the business names: the AMC approvers, the approvers per level, escalation contacts, Finance, supervisors and signatories. Name them there, in place." },
-      { title: "Pick a view", detail: "Approvals and payments, Pipeline and contracts, Scheduling and SLA, Emails and messages, Change history." },
+      { title: "Pick a view", detail: "Approvals and payments, Pipeline and contracts, Scheduling and SLA, Emails and messages, PPM checklists, Change history." },
+      { title: "PPM checklists", detail: "The standard checklist of each service with planned visits: add items one by one or paste a list, and say which need a photo as proof. A contract copies a service's list when it is first opened; later changes here reach contracts not copied yet." },
       { title: "Change a section", detail: "Edit the values, then Save. Discard undoes unsaved edits; Reset to defaults goes back to the standard values." },
       { title: "It applies from the next action", detail: "Records already made keep what they were made with; the next proposal, visit or reminder uses the new value." },
       { title: "Check the history", detail: "Every change is recorded with who, when, and the old and new value." },

@@ -30,7 +30,7 @@ import { MAX_UNITS } from "@/lib/amc/pricing";
 import { UNIT_TYPES } from "@/lib/amc/client-profile";
 import { defaultPaymentPlan, legacyTermsForPlan, rateModelFor } from "@/lib/amc/proposal-rules";
 import { readAmcConfig } from "@/lib/server/amc/config";
-import { rateCardInForce } from "@/lib/server/amc/rate-card";
+import { proposalRateCard } from "@/lib/server/amc/rate-card";
 import { snapToCardFrequencies } from "@/lib/amc/rate-card";
 import { recordAmcAudit } from "@/lib/server/amc/audit";
 import { approverName } from "@/lib/server/amc/site-visit-approvers";
@@ -1529,7 +1529,7 @@ export async function createProposalFromAssessment(admin: Admin, id: string, act
     a.customer ? getCustomer(admin, a.customer.id) : Promise.resolve(null),
     a.property ? getProperty(admin, a.property.id) : Promise.resolve(null),
     readAmcSettings(admin),
-    rateCardInForce(admin),
+    proposalRateCard(admin),
     readAmcConfig(admin),
     /* The visits a year agreed in the property's scope, for the lines the visit recommends. */
     a.property ? listScope(admin, a.property.id).catch(() => ({ items: [] })) : Promise.resolve({ items: [] }),

@@ -152,7 +152,6 @@ export function HeadingIconButton({
   );
 }
 
-const sqft = (value: number | null | undefined) => (value ? `${value.toLocaleString("en-US")} sq ft` : null);
 
 /**
  * A property as the job's Setup tab lists it (unit, building, community,
@@ -179,8 +178,6 @@ export function propertyRows({
     { label: "Type", value: typeLabel },
     { label: "Category", value: category },
     { label: "Bedrooms", value: place?.bedrooms == null ? null : place.bedrooms === 0 ? "Studio" : String(place.bedrooms) },
-    { label: "Built-up area", value: sqft(place?.builtUpSqft) },
-    { label: "Plot area", value: sqft(place?.plotSqft) },
     { label: "Floors", value: place?.floors ? String(place.floors) : null },
     { label: "Developer", value: place?.developer },
     { label: "External areas", value: place ? (place.externalAreasInScope ? "In scope" : "Not in scope") : null },

@@ -51,6 +51,7 @@ import { FieldStartAction, FieldWorkAccessCard, useFieldWork } from "./field-wor
 import { ChargeCard } from "./visit-charge";
 import { QuotationCard } from "./quotation-card";
 import { VisitEditMenu, requestEdit, type EditRequestPayload, type VisitEditItem } from "./visit-edit-menu";
+import { FsmWorkOrderCard } from "./fsm-work-order-card";
 
 const TABS = ["overview", "crew", "client", "access", "services", "job_sheet", "findings", "photos", "works", "history"] as const;
 type Tab = (typeof TABS)[number];
@@ -471,7 +472,14 @@ export function VisitPage({ id }: { id: string }) {
                 {panel("crew", withPpm((d) => <AssignmentSection {...ppmProps(d)} />))}
                 {panel("client", withPpm((d) => <ConfirmationSection {...ppmProps(d)} onChangeDate={PLANNABLE_STATUSES.includes(d.visit.status) ? (date) => goEdit("crew", "ppm-crew", toClientDate(date)) : undefined} />))}
                 {panel("access", withPpm((d) => <AccessSection {...ppmProps(d)} />))}
-                {panel("job_sheet", <JobSheetPanel visitId={id} onChanged={changed} readOnly refreshKey={sheetVersion} />)}
+                {panel(
+                  "job_sheet",
+                  <div className="grid gap-4">
+                    {/* Its Zoho FSM work order once completed, with Send to FSM (1 Dec 2026). */}
+                    <FsmWorkOrderCard kind="ppm" id={id} refreshKey={sheetVersion} />
+                    <JobSheetPanel visitId={id} onChanged={changed} readOnly refreshKey={sheetVersion} />
+                  </div>,
+                )}
               </>
             ) : null}
 
@@ -490,7 +498,13 @@ export function VisitPage({ id }: { id: string }) {
                   </div>,
                 )}
                 {/* Exactly the planned visit's Job sheet tab (18 Nov 2026): its photos are the crew's, from the phone. */}
-                {panel("job_sheet", <JobSheetPanel visitId={id} calls={CALL_OUT_SHEET} onChanged={changed} readOnly refreshKey={sheetVersion} />)}
+                {panel(
+                  "job_sheet",
+                  <div className="grid gap-4">
+                    <FsmWorkOrderCard kind="call_out" id={id} refreshKey={sheetVersion} />
+                    <JobSheetPanel visitId={id} calls={CALL_OUT_SHEET} onChanged={changed} readOnly refreshKey={sheetVersion} />
+                  </div>,
+                )}
                 {oldFindings ? panel("findings", withCallOut((d) => <CallOutFindingsSection {...callOutProps({ ...d, canEdit: false })} onRaise={works.raise} />)) : null}
               </>
             ) : null}

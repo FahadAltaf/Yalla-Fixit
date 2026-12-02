@@ -150,7 +150,8 @@ async function attachToWorkOrder(token: string, workOrderId: string, fileName: s
 }
 
 /* One blueprint step on a record (Zoho: "List transitions", then a PUT with the transition's id). */
-async function blueprintTransition(
+/* Also used by AMC's completed jobs (lib/server/amc/fsm-work-orders.ts, 1 Dec 2026). */
+export async function blueprintTransition(
   token: string,
   module: "Work_Orders" | "Service_Appointments",
   recordId: string,

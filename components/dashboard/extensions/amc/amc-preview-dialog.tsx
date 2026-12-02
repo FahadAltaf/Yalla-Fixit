@@ -54,7 +54,8 @@ export function AmcPreviewDialog({
   documentType: AmcDocumentType;
   onDocumentTypeChange: (documentType: AmcDocumentType) => void;
   data: Record<AmcDocumentType, AmcComputedData>;
-  onDownload?: (documentType: AmcDocumentType, format: "pdf" | "docx") => void;
+  /* draft: the contract before the client approved, with a "Draft" watermark (1 Dec 2026). */
+  onDownload?: (documentType: AmcDocumentType, format: "pdf" | "docx", draft?: boolean) => void;
   downloading?: boolean;
   /** False until the client approves the proposal: the proposal only, no contract tab. */
   contractAvailable?: boolean;
@@ -117,6 +118,13 @@ export function AmcPreviewDialog({
                     <FileType className="size-4" />
                     Word (.docx)
                   </DropdownMenuItem>
+                  {/* Before approval, the contract to read through, marked Draft on every page (1 Dec 2026). */}
+                  {!contractAvailable ? (
+                    <DropdownMenuItem onClick={() => onDownload("contract", "pdf", true)}>
+                      <FileText className="size-4" />
+                      Draft contract (PDF)
+                    </DropdownMenuItem>
+                  ) : null}
                 </DropdownMenuContent>
               </DropdownMenu>
             ) : null}

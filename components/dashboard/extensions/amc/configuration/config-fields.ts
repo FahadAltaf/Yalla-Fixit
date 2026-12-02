@@ -300,6 +300,8 @@ export const CONFIG_VIEWS = [
   { value: "jobs", label: "Daily jobs", sections: ["jobs"] },
   { value: "templates", label: "Emails and messages", sections: [] },
   { value: "roles", label: "Roles and jobs", sections: [] },
+  /* 2 Dec 2026: the standard PPM checklist of each service, which contracts copy. */
+  { value: "checklists", label: "PPM checklists", sections: [] },
   /* 24 Nov 2026: Operations settings (notifications, discount, site visit checklist), moved here from the AMC menu. */
   { value: "operations", label: "Operations", sections: [] },
   /* DEV-486 (26 Nov 2026): the department tracker's contracts, imported once. */

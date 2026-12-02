@@ -9,7 +9,6 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { MONTHS, WEEKDAY_SHORT } from "@/lib/amc/client-profile";
 import { clientProfileService, type ScopeItemRecord } from "@/modules/amc-contracts/client-profile-service";
 import { useAmcData } from "@/components/dashboard/extensions/amc-contracts/use-amc-data";
 import { ScopeDialog, tradeForService, useCatalogue } from "@/components/dashboard/extensions/amc-contracts/profile/property-panels";
@@ -46,18 +45,11 @@ export function ServiceScopeButton({
   const scope = useAmcData(() => (propertyId ? clientProfileService.scope(propertyId) : Promise.resolve(null)), `scope|${propertyId ?? "none"}`);
   /* The last active item for the service, the one the schedule reads (it keeps the last one it meets). */
   const item: ScopeItemRecord | null = (scope.data?.items ?? []).filter((i) => i.active && i.serviceId === serviceId).at(-1) ?? null;
-  const visits = item
-    ? [
-        item.preferredMonths.length ? item.preferredMonths.map((m) => MONTHS[m - 1]).join(", ") : "Any month",
-        item.preferredDays.length ? item.preferredDays.map((d) => WEEKDAY_SHORT[d]).join(", ") : "any day",
-        item.durationMinutes ? `${item.durationMinutes} min` : null,
-      ]
-        .filter(Boolean)
-        .join(" · ")
-    : null;
+  /* No months or days on a proposal (1 Dec 2026): planning starts after the contract is approved. */
+  const visits = item && item.durationMinutes ? `${item.durationMinutes} min` : null;
   const equipmentText = equipment?.trim() || null;
   const filled = Boolean(item || equipmentText);
-  const summary = [equipmentText, visits].filter(Boolean).join(" · ") || (onEquipmentChange ? "Add equipment, months, days" : "Add months, days, duration");
+  const summary = [equipmentText, visits].filter(Boolean).join(" · ") || (onEquipmentChange ? "Add equipment and details" : "Add details");
 
   /*
     One field-like button (24 Nov 2026): built like the Equipment field
@@ -137,6 +129,7 @@ function ScopeEditor({
       catalogue={catalogue}
       assets={(assets.data?.assets ?? []).filter((a) => a.status === "active")}
       lockService
+      hidePlanning
       title={`Details: ${label}`}
       description="The equipment goes on the proposal and the contract. The visit details are saved on the property, and the PPM schedule uses them when the contract starts."
       lead={

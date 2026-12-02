@@ -53,6 +53,7 @@ import {
 import type { AmcFormData, AmcPriceListRow } from "../amc-types";
 import { CONTRACT_TYPES, CONTRACT_TYPE_LABELS } from "@/lib/amc/contract-type";
 import {
+  SUSPENDED_SERVICE_IDS,
   servicesForProperty,
   type AmcServiceDefinition,
 } from "../amc-settings";
@@ -488,7 +489,8 @@ export function ServicesPricingStep({
   );
   const hiddenServices = catalogue
     .filter(
-      (service) => service.enabled !== false && !offeredIds.has(service.id),
+      /* Switched off for now (1 Dec 2026) is not a property rule: not named here. */
+      (service) => service.enabled !== false && !SUSPENDED_SERVICE_IDS.has(service.id) && !offeredIds.has(service.id),
     )
     .map((service) => service.label.replace(/\s*\(.*?\)\s*/g, " ").trim());
   const showPriceList = form.watch("optionalSections.supplyInstallPriceList");

@@ -63,6 +63,19 @@ export async function listRateCardVersions(admin: Admin, limit = 200): Promise<{
 }
 
 /** The version that prices proposals on `day` (Dubai), or null before any is published or the update applied. */
+/*
+  Proposals are priced without the rate card (1 Dec 2026, the user): rates
+  are typed freely, nothing is checked against the card and no reason is
+  asked. The card stays for call outs and additional work (their price
+  list). Set back to true to price proposals from the card again.
+*/
+export const PROPOSAL_RATE_CARD_ON = false;
+
+/** The card for pricing a proposal: the one in force, or null while proposals are priced as typed. */
+export async function proposalRateCard(admin: Admin, day = todayInDubai()): Promise<RateCardVersion | null> {
+  return PROPOSAL_RATE_CARD_ON ? rateCardInForce(admin, day) : null;
+}
+
 export async function rateCardInForce(admin: Admin, day = todayInDubai()): Promise<RateCardVersion | null> {
   const { data, error } = await admin
     .from("amc_rate_card_versions")

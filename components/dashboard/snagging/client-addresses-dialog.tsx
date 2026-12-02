@@ -456,6 +456,7 @@ export function AddressForm({
   defaults,
   extra,
   requireComplete = false,
+  hideAreas = false,
 }: {
   clientId: string;
   address: SnaggingProperty | null;
@@ -476,6 +477,8 @@ export function AddressForm({
    * an address must be complete before it is used, as for an AMC site visit.
    */
   requireComplete?: boolean;
+  /** AMC (1 Dec 2026, the user): no built-up or plot area on its property form; Snagging prices on them and keeps both. */
+  hideAreas?: boolean;
 }) {
   const text = (value: number | null | undefined) =>
     value != null ? String(value) : "";
@@ -519,7 +522,8 @@ export function AddressForm({
         building_name: building,
         property_type: type,
         bedrooms: isCommercial ? 0 : bedrooms,
-        built_up_area: builtUp,
+        /* Not asked on an AMC property: never missing there. */
+        built_up_area: hideAreas ? "1" : builtUp,
       })
     : {};
   const shown = attempted ? completeErrors : {};
@@ -724,6 +728,7 @@ export function AddressForm({
                 </Select>
               </FormField>
             ) : null}
+            {hideAreas ? null : (
             <FormField
               label="Built-up area (sq ft)"
               htmlFor="address-built-up"
@@ -740,7 +745,8 @@ export function AddressForm({
                 placeholder="e.g. 1200"
               />
             </FormField>
-            {hasPlot ? (
+            )}
+            {hasPlot && !hideAreas ? (
               <FormField label="Plot area (sq ft)" htmlFor="address-plot">
                 <Input
                   id="address-plot"

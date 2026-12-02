@@ -48,6 +48,9 @@ export async function clientToFsmOnSigning(admin: Admin, contractId: string, act
         const addressId = propertyId ? await ensurePropertyInFsm(admin, propertyId, actor.id) : null;
         await linkContractToContact(admin, contractId, put.contactId, actor);
         result = { ok: true, state: put.state, contactId: put.contactId, addressId };
+        /* The contract in its slot on the FSM client (1 Dec 2026, DEV-377): number, dates, value, status. */
+        const { syncContractSlot } = await import("@/lib/server/amc/fsm-contract-slot");
+        await syncContractSlot(admin, contractId, actor);
       } else {
         result = { ok: false, state: put.state, message: put.message };
       }

@@ -242,6 +242,8 @@ const photoInsertPayload = z
     kind: z.enum(MOBILE_PHOTO_KINDS),
     category: photoCategory,
     line_id: uuid.nullable().optional(),
+    /* The contract's PPM checklist item the photo proves (2 Dec 2026). */
+    checklist_item_id: uuid.nullable().optional(),
     caption: z.string().trim().max(300).nullable().optional(),
     taken_at: z.string().max(40).optional(),
   })

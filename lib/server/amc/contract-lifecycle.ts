@@ -7,7 +7,6 @@ import {
   CONTRACT_STATUS_NAMES,
   PRE_ACTIVATION,
   checkStatusChange,
-  checkTerm,
   expiryFromCommencement,
   nextPendingSignatory,
   planSignatories,
@@ -511,9 +510,19 @@ export async function activateSignedContract(
   /* The term is what the client signed (its stored term, else its signed dates): activation sets only when service starts. */
   const signedTerm = Number(c.term_months) || termMonthsBetween(String(c.start_date ?? ""), String(c.end_date ?? "")) || null;
   const input = { ...requested, termMonths: signedTerm ?? requested.termMonths };
-  const termProblem = checkTerm(input.termMonths, config.contracts);
-  if (termProblem) throw new ContractError(termProblem, 400);
-  const endDate = expiryFromCommencement(input.commencementDate, input.termMonths);
+  /*
+    Any end date the proposal carried (1 Dec 2026, the user): a whole-month
+    term runs its months from the commencement date, as before; any other
+    period keeps its length in days (signed 1 Dec to 10 Sep, commencing
+    15 Dec: to 24 Sep).
+  */
+  const signedStart = String(c.start_date ?? "").slice(0, 10);
+  const signedEnd = String(c.end_date ?? "").slice(0, 10);
+  const wholeMonths = signedStart && signedEnd ? expiryFromCommencement(signedStart, input.termMonths) === signedEnd : true;
+  const endDate =
+    !wholeMonths && signedStart && signedEnd
+      ? new Date(Date.parse(`${input.commencementDate}T00:00:00Z`) + (Date.parse(`${signedEnd}T00:00:00Z`) - Date.parse(`${signedStart}T00:00:00Z`))).toISOString().slice(0, 10)
+      : expiryFromCommencement(input.commencementDate, Math.max(1, input.termMonths));
   /*
     29 Nov 2026 (Sami, AMC-C-2026-0005): a term already fully over was
     activated and given a visit schedule. It cannot be: there is nothing

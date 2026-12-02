@@ -28,7 +28,8 @@ export function siteVisitMissing(row: {
         building_name: row.building_name,
         property_type: row.property_type,
         bedrooms: row.bedrooms,
-        built_up_area: row.built_up_area_sqft,
+        /* 1 Dec 2026 (the user): AMC properties have no built-up area any more, so a site visit never waits for one. */
+        built_up_area: 1,
       }),
     ) as RequiredPropertyKey[]
   ).map((k) => SITE_VISIT_FIELD_LABELS[k]);

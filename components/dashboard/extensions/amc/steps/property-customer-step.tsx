@@ -46,7 +46,7 @@ import {
   type CustomerRecord,
 } from "@/modules/amc-contracts/amc-contracts-service";
 import { getDefaultEndDate } from "../amc-constants";
-import { defaultEndDate, proposalTermMonths } from "@/lib/amc/contracts";
+import { proposalTermMonths } from "@/lib/amc/contracts";
 import {
   UNIT_TYPES,
   UNIT_TYPE_CATEGORY,
@@ -90,11 +90,10 @@ interface StepProps {
  * The end date a start date gets: a year on (the usual AMC), or the
  * configured minimum term when that is longer.
  */
-function endDateFor(startDate: string, minimumTermMonths: number): string {
-  return minimumTermMonths > 12
-    ? (defaultEndDate(startDate, minimumTermMonths) ??
-        getDefaultEndDate(startDate))
-    : getDefaultEndDate(startDate);
+/* 1 Dec 2026 (the user): start plus 12 months by default, whatever the configured minimum; the coordinator may type any other end. */
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- kept in the signature for the callers
+function endDateFor(startDate: string, _minimumTermMonths: number): string {
+  return getDefaultEndDate(startDate);
 }
 
 export function PropertyCustomerStep({
@@ -103,10 +102,9 @@ export function PropertyCustomerStep({
 }: StepProps & { minimumTermMonths?: number }) {
   const startDate = form.watch("startDate");
   const endDate = form.watch("endDate");
-  /* BRD 5.7: the term against the configured minimum, said here rather than only on submit. */
+  /* The term the dates make, said under the end date; any end date may be typed (1 Dec 2026). */
   const termMonths =
     startDate && endDate ? proposalTermMonths(startDate, endDate) : null;
-  const termShort = termMonths !== null && termMonths < minimumTermMonths;
   /*
     Which property types this category has (Behrouz, Oct 2026; the full
     BRD 5.2 list since Phase 4): the pair prints as the document's banner,
@@ -513,13 +511,7 @@ export function PropertyCustomerStep({
                   />
                 </FormControl>
                 <FormMessage />
-                {termShort ? (
-                  <p className="text-destructive text-xs">
-                    The term is at least {minimumTermMonths} months (AMC
-                    configuration). These dates run {termMonths} month
-                    {termMonths === 1 ? "" : "s"}.
-                  </p>
-                ) : termMonths !== null ? (
+                {termMonths !== null ? (
                   <p className="text-muted-foreground text-xs">
                     {termMonths} month{termMonths === 1 ? "" : "s"}, as the fee
                     is priced.

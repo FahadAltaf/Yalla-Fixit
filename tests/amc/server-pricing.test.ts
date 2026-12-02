@@ -100,18 +100,18 @@ test("weekly and manpower services are charged per week and per month, on the se
     { serviceId: weekly!.id, included: true, units: 1, frequency: 2, basePrice: 100 },
     { serviceId: manpower!.id, included: true, units: 2, frequency: 6, basePrice: 1000 },
   ];
-  const result = priceSubmission({ services: rows, discountPercent: 0, unitType: "villa", settings });
-  assert.ok(result.ok, result.ok ? "" : result.error);
-  if (!result.ok) return;
-  assert.equal(result.services[0].price, 100 * 2 * 52, "twice a week, 52 weeks");
-  assert.equal(result.services[1].price, 1000 * 2 * 12, "two people, twelve months");
+  /* 1 Dec 2026: manpower and the pool are switched off for now, so a new proposal cannot carry them. */
+  const refused = priceSubmission({ services: rows, discountPercent: 0, unitType: "villa", settings });
+  assert.equal(refused.ok, false);
+  if (!refused.ok) assert.match(refused.error, /Not offered/);
+  /* The charging itself is unchanged: per week and per month, as the wizard works it out. */
   const wizard = calculateAmcTotals({
     ...(await import("@/components/dashboard/extensions/amc/amc-constants")).getDefaultFormValues(),
     unitType: "villa",
     serviceRows: rows.map((r) => ({ ...r, free: false })),
     discountPercent: 0,
   });
-  assert.equal(wizard.finalPrice, result.final_price, "the wizard and the server agree");
+  assert.equal(wizard.finalPrice, 100 * 2 * 52 + 1000 * 2 * 12, "twice a week for 52 weeks, two people for twelve months");
 });
 
 test("a custom service is accepted on any property, keeps its entered price and its wording", () => {

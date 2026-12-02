@@ -1,3 +1,4 @@
+import { withAlwaysCovered } from "@/lib/amc/covered-services";
 import {
   computeAmcPricing,
   type AmcServiceRowInput,
@@ -97,6 +98,8 @@ export function priceSubmission({
   /** The pricing day (YYYY-MM-DD, Dubai), for promotions. */
   day?: string;
 }): PricedSubmission {
+  /* The hotline and the call outs are always in, covered (1 Dec 2026). */
+  services = withAlwaysCovered(services);
   const offered = new Map(
     servicesForProperty(settings, [propertyType, unitType]).map((service) => [service.id, service]),
   );

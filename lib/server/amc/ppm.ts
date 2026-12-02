@@ -592,8 +592,12 @@ export async function confirmPpmSchedule(
 /* Actions (DEV-389, 390)                                              */
 /* ------------------------------------------------------------------ */
 
-/* The actions that change which visits there are: the numbers follow the dates again after them. */
-const RENUMBER_AFTER: ReadonlySet<PpmAction["action"]> = new Set(["add", "remove", "club", "club_overlapping", "separate"]);
+/*
+  The actions that change which visits there are, or their order: the
+  numbers follow the dates again after them. A move too (1 Dec 2026, the
+  user: Visit 1 moved past visits 2-7 kept its number).
+*/
+const RENUMBER_AFTER: ReadonlySet<PpmAction["action"]> = new Set(["add", "remove", "club", "club_overlapping", "separate", "move"]);
 
 export async function performPpmAction(admin: Admin, contractId: string, action: PpmAction, actor: Actor, config: AmcConfig): Promise<{ ok: true; changed?: number }> {
   const result = await runPpmAction(admin, contractId, action, actor, config);
@@ -606,7 +610,7 @@ export async function performPpmAction(admin: Admin, contractId: string, action:
  * is unique: the visits that change park on numbers out of the way first,
  * then take their new ones.
  */
-async function renumberVisits(admin: Admin, contractId: string): Promise<void> {
+export async function renumberVisits(admin: Admin, contractId: string): Promise<void> {
   const { data, error } = await admin.from("amc_visits").select("id, visit_no, status, target_date").eq("contract_id", contractId);
   if (error) throw fail(error);
   const visits = ((data ?? []) as Row[]).map((r) => ({ id: String(r.id), visitNo: Number(r.visit_no), status: r.status as VisitStatus, targetDate: String(r.target_date) }));

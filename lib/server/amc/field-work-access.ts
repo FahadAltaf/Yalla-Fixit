@@ -13,11 +13,13 @@ import { ActionType, ResourceType } from "@/types/types";
  */
 
 type Gate = Extract<ContractGate, { ok: true }>;
-export type FieldWork = "call_outs" | "additional_works";
+/* visits: the same rule for PPM visits (1 Dec 2026, sending one to FSM again). */
+export type FieldWork = "call_outs" | "additional_works" | "visits";
 
 const RESOURCE: Record<FieldWork, ResourceType> = {
   call_outs: ResourceType.AMC_CALL_OUTS,
   additional_works: ResourceType.AMC_ADDITIONAL_WORKS,
+  visits: ResourceType.AMC_VISITS,
 };
 
 export function fieldWorkRights(gate: Gate, kind: FieldWork, ownerId: string | null) {

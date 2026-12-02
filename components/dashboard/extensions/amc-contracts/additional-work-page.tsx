@@ -48,6 +48,7 @@ import { ChargeCard } from "./visit-charge";
 import { QuotationCard } from "./quotation-card";
 import { HistoryPanel } from "./visit-page";
 import { VisitEditMenu, requestEdit, useEditRequest, type VisitEditItem } from "./visit-edit-menu";
+import { FsmWorkOrderCard } from "./fsm-work-order-card";
 import { slotLabel } from "./visit-status";
 
 /* The work's job sheet (18 Nov 2026): the planned visit's panel on the work's calls. */
@@ -302,7 +303,14 @@ export function AdditionalWorkPage({ id }: { id: string }) {
               )}
               {/* Exactly the planned visit's and the call out's Job sheet tab (18 Nov 2026). */}
               {/* Exactly the call out's Job sheet tab: its photos are the crew's, on the sheet (no separate photos card, 19 Nov 2026). */}
-              {panel("job_sheet", <JobSheetPanel visitId={id} calls={WORK_SHEET} onChanged={changed} readOnly refreshKey={sheetVersion} />)}
+              {panel(
+                "job_sheet",
+                <div className="grid gap-4">
+                  {/* Its Zoho FSM work order once completed, with Send to FSM (1 Dec 2026). */}
+                  <FsmWorkOrderCard kind="additional_work" id={id} refreshKey={sheetVersion} />
+                  <JobSheetPanel visitId={id} calls={WORK_SHEET} onChanged={changed} readOnly refreshKey={sheetVersion} />
+                </div>,
+              )}
               {panel("history", <HistoryPanel data={history} description="Everything that happened to this work, newest first: each step from the finding to the payment, and who took it." />)}
             </Tabs>
           </PanelSurface.Provider>

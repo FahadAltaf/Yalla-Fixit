@@ -37,7 +37,11 @@ export interface ServiceReportFacts {
   lines: { service: string; outcome: string; reason: string | null }[];
   findings: string | null;
   notes: string | null;
-  checklist: { label: string; result: string; note: string | null }[];
+  /**
+   * service: the visit line it was checked for (a planned visit's PPM
+   * checklist, 2 Dec 2026); photos: the photos that prove it.
+   */
+  checklist: { label: string; result: string; note: string | null; service?: string | null; photos?: { url: string; caption: string | null }[] }[];
   materials: string[];
   pending: string[];
   further: string[];
@@ -65,6 +69,22 @@ export function shortCaption(caption: string | null, max = 90): string | null {
   const cut = c.slice(0, max + 1);
   const space = cut.lastIndexOf(" ");
   return `${(space > max * 0.6 ? cut.slice(0, space) : cut.slice(0, max)).replace(/[\s,;:.·-]+$/, "")}…`;
+}
+
+/* A service's proof photos in the report, at most (three to a row). */
+const PROOF_PHOTOS_PER_SERVICE = 30;
+
+/** The checklist by service, in the order the services first appear; checks with no service together under none. */
+export function checklistGroups<T extends { service?: string | null }>(checklist: readonly T[]): Array<{ service: string | null; items: T[] }> {
+  const groups: Array<{ service: string | null; items: T[] }> = [];
+  for (const c of checklist) {
+    const service = c.service ?? null;
+    const group = groups.find((g) => g.service === service);
+    if (group) group.items.push(c);
+    else groups.push({ service, items: [c] });
+  }
+  /* One group with no service is the plain list it always was. */
+  return groups;
 }
 
 /** The report's title, for the dialog, the file and the email. */
@@ -126,18 +146,24 @@ export function buildServiceReportModel(f: ServiceReportFacts): AmcDocumentModel
 
   section("Checklist");
   if (f.checklist.length) {
-    blocks.push({
-      kind: "table",
-      widths: [38, 18, 44],
-      header: [headerCell("ITEM"), headerCell("RESULT", "center"), headerCell("NOTE")],
-      rows: zebra(
-        f.checklist.map((c) => [
-          cell(c.label),
-          cell([[t(words(c.result), c.result === "fault" ? { bold: true, tone: "brand" } : c.result === "attention" ? { bold: true } : {})]], { align: "center" }),
-          cell(c.note ?? "—"),
-        ]),
-      ),
-    });
+    /* The PPM report (2 Dec 2026): one table per service, then the photos that prove its items. */
+    for (const group of checklistGroups(f.checklist)) {
+      if (group.service) blocks.push({ kind: "paragraph", runs: [t(group.service, { bold: true })] });
+      blocks.push({
+        kind: "table",
+        widths: [38, 18, 44],
+        header: [headerCell("ITEM"), headerCell("RESULT", "center"), headerCell("NOTE")],
+        rows: zebra(
+          group.items.map((c) => [
+            cell(c.label),
+            cell([[t(words(c.result), c.result === "fault" ? { bold: true, tone: "brand" } : c.result === "attention" ? { bold: true } : {})]], { align: "center" }),
+            cell(c.note ?? "—"),
+          ]),
+        ),
+      });
+      const proof = group.items.flatMap((c) => (c.photos ?? []).map((p) => ({ url: p.url, label: c.label, caption: shortCaption(p.caption) })));
+      if (proof.length) blocks.push({ kind: "photos", items: proof.slice(0, PROOF_PHOTOS_PER_SERVICE) });
+    }
   } else muted("No checklist on this visit.");
 
   section("Materials used");

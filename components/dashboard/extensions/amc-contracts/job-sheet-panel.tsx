@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { AlertTriangle, CheckCircle2, ChevronDown, CircleDashed, LogIn, Package, Timer, ClipboardCheck, Database, Download, Eye, ExternalLink, FileText, Hammer, ImagePlus, Plus, Save, Send, Trash2, Undo2 } from "lucide-react";
+import { AlertTriangle, Camera, CheckCircle2, ChevronDown, CircleDashed, LogIn, Package, Timer, ClipboardCheck, Database, Download, Eye, ExternalLink, FileText, Hammer, ImagePlus, Plus, Save, Send, Trash2, Undo2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { StatCard, StatCardGrid } from "@/components/dashboard/shared/kaizen";
@@ -128,7 +128,8 @@ interface FormState {
   completedAt: string;
   lines: Record<string, LineState>;
   /* category: the technician's own grouping from the phone, kept as it is when the office saves. */
-  checklist: Array<{ key: string; lineId: string | null; assetId: string | null; label: string; category: string | null; result: CheckResult; note: string }>;
+  /* contractItemId: the contract's PPM checklist item it answers (2 Dec 2026), kept when the office saves. */
+  checklist: Array<{ key: string; lineId: string | null; assetId: string | null; contractItemId?: string | null; label: string; category: string | null; result: CheckResult; note: string }>;
   faults: string;
   consumables: Array<{ key: string; item: string; quantity: string; unit: string }>;
   additionalWork: Array<{ key: string; description: string; trade: string | null }>;
@@ -145,13 +146,15 @@ function initialForm(data: JobSheetResponse): FormState {
     arrivedAt: toLocalInput(s.arrivedAt),
     completedAt: toLocalInput(s.completedAt),
     lines: Object.fromEntries(data.lines.map((l) => [l.id, { outcome: l.outcome, group: l.outcomeGroup, reason: l.outcomeReason }])),
-    checklist: data.checklist.map((c, i) => ({
+    /* A contract item not ticked yet stays open: never assumed OK by an office save. */
+    checklist: data.checklist.filter((c) => c.result !== null).map((c, i) => ({
       key: `c${i}`,
       lineId: c.lineId,
       assetId: c.assetId,
+      contractItemId: c.contractItemId ?? null,
       label: c.label,
       category: c.category ?? null,
-      result: isCheckResult(c.result) ? c.result : "ok",
+      result: c.result && isCheckResult(c.result) ? c.result : "ok",
       note: c.note ?? "",
     })),
     faults: s.faults ?? "",
@@ -200,7 +203,7 @@ function buildInput(form: FormState, data: JobSheetResponse): { input: JobSheetI
       }),
       checklist: form.checklist
         .filter((c) => c.label.trim())
-        .map((c) => ({ lineId: c.lineId, assetId: c.assetId, label: c.label.trim(), category: c.category, result: c.result, note: c.note.trim() || null })),
+        .map((c) => ({ lineId: c.lineId, assetId: c.assetId, contractItemId: c.contractItemId ?? null, label: c.label.trim(), category: c.category, result: c.result, note: c.note.trim() || null })),
     },
   };
 }
@@ -819,6 +822,8 @@ function SheetStats({ data }: { data: JobSheetResponse }) {
   const recorded = done + partly + notDone;
   const ok = checklist.filter((c) => c.result === "ok").length;
   const flagged = checklist.filter((c) => c.result === "fault" || c.result === "attention").length;
+  /* The contract's PPM checklist items not ticked yet (2 Dec 2026). */
+  const open = checklist.filter((c) => c.result === null).length;
   const before = photos.filter((p) => p.kind === "before").length;
   const after = photos.filter((p) => p.kind === "after").length;
   return (
@@ -839,8 +844,8 @@ function SheetStats({ data }: { data: JobSheetResponse }) {
       <StatCard
         label="Checklist"
         value={checklist.length ? `${ok} / ${checklist.length}` : "0"}
-        headline={!checklist.length ? "No checks yet" : flagged ? `${flagged} need attention` : "All OK"}
-        tone={!checklist.length ? "neutral" : flagged ? "bad" : "good"}
+        headline={!checklist.length ? "No checks yet" : flagged ? `${flagged} need attention` : open ? `${open} not ticked yet` : "All OK"}
+        tone={!checklist.length ? "neutral" : flagged ? "bad" : open ? "progress" : "good"}
       />
       <StatCard
         label="Photos"
@@ -1181,7 +1186,10 @@ function ChecklistSection({
         ) : (
           <RowList>
             {data.checklist.map((c) => {
-              const result = isCheckResult(c.result) ? c.result : null;
+              const result = c.result && isCheckResult(c.result) ? c.result : null;
+              /* The photos that prove a contract checklist item (2 Dec 2026): taken for it, on its line. */
+              const proof = c.contractItemId ? data.photos.filter((p) => p.contractItemId === c.contractItemId && (!p.lineId || !c.lineId || p.lineId === c.lineId)).length : 0;
+              const photoMissing = c.photoRequired && result !== "not_applicable" && proof === 0;
               return (
                 <Row
                   key={c.id}
@@ -1189,9 +1197,17 @@ function ChecklistSection({
                   title={c.label}
                   subtitle={[c.category, assetLabel(c.assetId), c.note].filter(Boolean).join(" · ") || null}
                   trailing={
-                    <Badge variant="secondary" className={`border-0 font-medium ${result ? CHECK_TONE[result] : "bg-mist text-ink-soft"}`}>
-                      {result ? CHECK_LABELS[result] : c.result}
-                    </Badge>
+                    <div className="flex items-center gap-1.5">
+                      {proof || c.photoRequired ? (
+                        <Badge variant="secondary" className={`gap-1 border-0 font-medium ${photoMissing && result ? "bg-warning/10 text-warning" : "bg-mist text-ink-soft"}`}>
+                          <Camera className="size-3" aria-hidden />
+                          {proof ? proof : photoMissing ? "No photo" : "Photo"}
+                        </Badge>
+                      ) : null}
+                      <Badge variant="secondary" className={`border-0 font-medium ${result ? CHECK_TONE[result] : "bg-mist text-ink-soft"}`}>
+                        {result ? CHECK_LABELS[result] : c.result === null ? "Not ticked yet" : c.result}
+                      </Badge>
+                    </div>
                   }
                 />
               );

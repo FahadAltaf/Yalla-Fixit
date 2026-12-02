@@ -4,7 +4,7 @@ import { canUseAmc } from "@/components/dashboard/extensions/amc/amc-constants";
 import { todayInDubai } from "@/lib/amc/contracts";
 import { readAmcConfig } from "@/lib/server/amc/config";
 import { contractErrorResponse } from "@/lib/server/amc/contract-access";
-import { rateCardInForce } from "@/lib/server/amc/rate-card";
+import { proposalRateCard } from "@/lib/server/amc/rate-card";
 import { getAuthenticatedUserAccess } from "@/lib/server/user-access";
 import { createAdminServerClient } from "@/lib/supabase/supabase-helpers";
 
@@ -23,7 +23,7 @@ export async function GET() {
   if (!canUseAmc(access.accessUser)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   try {
     const admin = await createAdminServerClient();
-    const [version, config] = await Promise.all([rateCardInForce(admin), readAmcConfig(admin)]);
+    const [version, config] = await Promise.all([proposalRateCard(admin), readAmcConfig(admin)]);
     return NextResponse.json(
       {
         today: todayInDubai(),

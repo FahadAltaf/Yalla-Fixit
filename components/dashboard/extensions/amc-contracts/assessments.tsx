@@ -907,7 +907,6 @@ export function AssessmentDetail({ id }: { id: string }) {
                     <Fact label="Property category">{draft.propertyCategory ? capitalise(draft.propertyCategory) : null}</Fact>
                     <Fact label="Unit type">{unitLabel(draft.unitType)}</Fact>
                     <Fact label="Bedrooms">{a.property?.bedrooms == null ? null : a.property.bedrooms === 0 ? "Studio" : String(a.property.bedrooms)}</Fact>
-                    <Fact label="Built-up area">{sqftText(a.property?.builtUpSqft)}</Fact>
                   </dl>
                   {!a.property && editable && a.customer ? (
                     <div className="grid gap-2">
@@ -1700,4 +1699,3 @@ function ReportEmpty({ text }: { text: string }) {
   return <p className="text-muted-foreground rounded-lg border border-dashed px-4 py-4 text-center text-sm">{text}</p>;
 }
 
-const sqftText = (n: number | null | undefined) => (n == null ? null : `${Number(n).toLocaleString("en-AE")} sq ft`);

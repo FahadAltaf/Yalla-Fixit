@@ -17,6 +17,7 @@ import {
 } from "@/lib/server/amc/public-dto";
 import { resolveLink, type LinkRow } from "@/lib/server/amc/link-resolution";
 import { clientSignedOnLink, createContractFromApproval } from "@/lib/server/amc/contract-lifecycle";
+import { syncProposalEstimateStatus } from "@/lib/server/amc/fsm-proposal-estimate";
 import { readAmcConfig } from "@/lib/server/amc/config";
 import { todayInDubai } from "@/lib/amc/contracts";
 
@@ -354,6 +355,8 @@ export async function POST(
     */
     const submissionId = row.id;
     after(async () => {
+      /* The proposal's FSM estimate approved or rejected with it (2 Dec 2026); never failing the answer. */
+      if (body.action !== "sign") await syncProposalEstimateStatus(admin, submissionId).catch(() => undefined);
       /* Phase 6: the contract exists from the client's approval; a signature on the link is recorded on it. */
       if (body.action === "approve") {
         await createContractFromApproval(admin, submissionId, { id: null, label: body.name }, await readAmcConfig(admin));

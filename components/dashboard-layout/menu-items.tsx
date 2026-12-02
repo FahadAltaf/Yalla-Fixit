@@ -369,9 +369,18 @@ export const baseSectionsItems: MenuItem[] = [
       { title: "Reports", url: "/extensions/amc-contracts/reports", resource: ResourceType.AMC_REPORTS },
       { title: "Rate card", url: "/extensions/amc-contracts/rate-card", canSee: canViewAmcRateCard },
       /*
-        24 Nov 2026 (the user): FSM mapping is off the menu, and Operations
-        settings are a tab of AMC configuration (Settings), not a page here.
+        24 Nov 2026 (the user): Operations settings are a tab of AMC
+        configuration (Settings), not a page here. FSM mapping was off the
+        menu then; it is back (2 Dec 2026, the user) as one page for
+        everything sent to Zoho FSM: jobs, estimates, clients and contracts,
+        the service mapping, errors and the sync options.
       */
+      {
+        title: "FSM mapping",
+        url: "/extensions/amc-contracts/fsm",
+        resource: ResourceType.AMC_FSM_MAPPING,
+        match: ["/extensions/amc-contracts/fsm-services"],
+      },
       /*
         DEV-488: the people the business names at release (approvers, Finance,
         supervisors, signatories, escalation) are set in AMC configuration.

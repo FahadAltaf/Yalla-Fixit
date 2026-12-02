@@ -44,7 +44,6 @@ import {
 import { getAmcSettingsDefaults, type AmcSettings } from "./amc-settings";
 import { amcSettingsService, proposalRulesService, type ProposalRules } from "@/modules/amc-submissions";
 import { applyRateCard } from "@/lib/amc/rate-card";
-import { proposalTermMonths } from "@/lib/amc/contracts";
 import { planFromLegacyTerms } from "@/lib/amc/proposal-rules";
 import { PropertyCustomerStep } from "./steps/property-customer-step";
 import { ServicesPricingStep } from "./steps/services-pricing-step";
@@ -485,12 +484,11 @@ export function AmcWizard({ submissionId }: { submissionId?: string } = {}) {
       if (requireValidation) {
         const fields = STEP_FIELDS[currentStep] ?? [];
         const isValid = fields.length === 0 ? true : await form.trigger(fields);
-        /* BRD 5.7: a term under the configured minimum is stopped on the dates step, not at submit. */
-        if (isValid && currentStep === 1 && rules?.minimumTermMonths) {
+        /* 1 Dec 2026 (the user): any end date may be typed (start plus 12 months by default); only an end before the start is stopped. */
+        if (isValid && currentStep === 1) {
           const { startDate, endDate } = form.getValues();
-          const term = startDate && endDate ? proposalTermMonths(startDate, endDate) : null;
-          if (term !== null && term < rules.minimumTermMonths) {
-            toast.error(`The term is at least ${rules.minimumTermMonths} months (AMC configuration). These dates run ${term} month${term === 1 ? "" : "s"}.`);
+          if (startDate && endDate && endDate <= startDate) {
+            toast.error("The end date must be after the start date.");
             return;
           }
         }
@@ -513,7 +511,7 @@ export function AmcWizard({ submissionId }: { submissionId?: string } = {}) {
         persistDraft();
       }
     },
-    [currentStep, form, persistDraft, rules],
+    [currentStep, form, persistDraft],
   );
 
   const handleNext = () => {
@@ -624,6 +622,7 @@ export function AmcWizard({ submissionId }: { submissionId?: string } = {}) {
   const handleDownload = async (
     documentType: AmcDocumentType,
     format: "pdf" | "docx",
+    draft = false,
   ) => {
     const isValid = await form.trigger();
     if (!isValid) {
@@ -640,7 +639,7 @@ export function AmcWizard({ submissionId }: { submissionId?: string } = {}) {
       holds the browser between pages, so a spinner alone stutters and
       looks stuck. Saying which page it is on shows it is moving.
     */
-    const noun = documentType === "proposal" ? "proposal" : "contract";
+    const noun = documentType === "proposal" ? "proposal" : draft ? "draft contract" : "contract";
     const kind = format === "pdf" ? "PDF" : "Word file";
     const toastId = toast.loading(`Preparing the ${noun} ${kind}…`, {
       description:
@@ -664,6 +663,7 @@ export function AmcWizard({ submissionId }: { submissionId?: string } = {}) {
                   : "Saving the file.",
           });
         },
+        draft ? "DRAFT" : undefined,
       );
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
@@ -797,7 +797,7 @@ export function AmcWizard({ submissionId }: { submissionId?: string } = {}) {
         data={previewData}
         contractAvailable={contractVisible(submissionMeta?.status)}
         downloading={downloading !== null}
-        onDownload={(documentType, format) => void handleDownload(documentType, format)}
+        onDownload={(documentType, format, draft) => void handleDownload(documentType, format, draft)}
       />
 
       {submissionMeta && (

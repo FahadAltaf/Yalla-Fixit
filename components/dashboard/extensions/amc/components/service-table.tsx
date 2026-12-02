@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import type { UseFormReturn } from "react-hook-form";
 import { SquarePen, Plus, RotateCcw, Trash2, Wrench, MessageSquareText } from "lucide-react";
 
@@ -27,6 +27,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
+import { isAlwaysCovered, withAlwaysCovered } from "@/lib/amc/covered-services";
 import { formatCurrencyAED } from "@/utils/format-currency";
 
 import { isFrequencyEditable } from "../amc-constants";
@@ -89,10 +90,17 @@ export function ServiceTable({ form, catalogue, rateCard = false, discountNote, 
     then any added to this proposal alone (DEV-260), which are a number of
     visits a year like a PPM service.
   */
+  /* The hotline and the call outs: always in, covered, shown together at the top with nothing to fill in (1 Dec 2026). */
+  const coveredServices = availableServices.filter((service) => isAlwaysCovered(service.id));
+  useEffect(() => {
+    const off = serviceRows.some((row) => isAlwaysCovered(row.serviceId) && !(row.included && row.free));
+    const missing = coveredServices.some((service) => !serviceRows.some((row) => row.serviceId === service.id));
+    if (off || missing) form.setValue("serviceRows", withAlwaysCovered(serviceRows), { shouldValidate: true });
+  }, [serviceRows, coveredServices, form]);
   const listed: (Pick<AmcService, "id" | "label" | "frequencyType" | "category" | "unitOfMeasure"> & {
     custom: boolean;
   })[] = [
-    ...availableServices.map((service) => ({ ...service, custom: false })),
+    ...availableServices.filter((service) => !isAlwaysCovered(service.id)).map((service) => ({ ...service, custom: false })),
     ...serviceRows.filter(isCustomServiceRow).map((row) => ({
       id: row.serviceId,
       label: row.customName?.trim() || "Custom service",
@@ -166,6 +174,24 @@ export function ServiceTable({ form, catalogue, rateCard = false, discountNote, 
 
   return (
     <div className="space-y-4">
+      {coveredServices.length ? (
+        <div className="bg-muted/30 grid gap-2 rounded-md border px-4 py-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-muted-foreground text-[11px] font-semibold tracking-wide uppercase">Covered in every contract</span>
+            <Badge variant="secondary" className="bg-success/10 text-success border-0 font-medium">
+              Covered
+            </Badge>
+          </div>
+          <ul className="flex flex-wrap gap-x-6 gap-y-1 text-sm">
+            {coveredServices.map((service) => (
+              <li key={service.id} className="font-medium">
+                {service.label}
+              </li>
+            ))}
+          </ul>
+          <p className="text-muted-foreground text-xs">No units, rate or frequency: always included, at no charge.</p>
+        </div>
+      ) : null}
       <FormField
         control={form.control}
         name="serviceRows"

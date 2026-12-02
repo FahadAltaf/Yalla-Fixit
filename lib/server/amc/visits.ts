@@ -1052,7 +1052,33 @@ export async function visitStartedAt(admin: Admin, visitId: string): Promise<{ s
   return { startedAt: str(data?.started_at), ready: true };
 }
 
+/*
+  After a visit is placed on a day or moved (1 Dec 2026, the user), its
+  contract's planned visits are numbered by date again, as after adding or
+  removing one: Visit 1 moved past visits 2-7 kept its number and read out
+  of order. Done and started visits keep theirs (their job sheets and
+  reports carry them).
+*/
 export async function performBoardAction(
+  admin: Admin,
+  action: BoardAction,
+  actor: Actor,
+  config: AmcConfig,
+  canChange: (contractOwnerId: string | null) => boolean,
+  canApproveExpired = false,
+) {
+  const result = await runBoardAction(admin, action, actor, config, canChange, canApproveExpired);
+  if (action.action === "place" || action.action === "move") {
+    const ids = action.action === "place" ? [action.visitId] : action.visitIds;
+    const { data } = await admin.from("amc_visits").select("contract_id").in("id", ids);
+    const contracts = [...new Set(((data ?? []) as Row[]).map((r) => String(r.contract_id)))];
+    const { renumberVisits } = await import("@/lib/server/amc/ppm");
+    for (const contractId of contracts) await renumberVisits(admin, contractId).catch((e) => console.error("[amc:visits] visits not renumbered:", e instanceof Error ? e.message : e));
+  }
+  return result;
+}
+
+async function runBoardAction(
   admin: Admin,
   action: BoardAction,
   actor: Actor,

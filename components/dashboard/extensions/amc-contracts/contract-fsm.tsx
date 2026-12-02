@@ -199,7 +199,7 @@ export function ContractFsm({
               hint={s.mappings.unmapped.length ? `Unmapped: ${s.mappings.unmapped.join(", ")}` : "Every counted service is mapped"}
               action={
                 <Button asChild size="sm" variant="link" className="h-auto p-0">
-                  <Link href="/extensions/amc-contracts/fsm-services">Mapping</Link>
+                  <Link href="/extensions/amc-contracts/fsm?tab=services">Mapping</Link>
                 </Button>
               }
             />

@@ -1,4 +1,5 @@
 import { format } from "date-fns";
+import { coveredFirst, isAlwaysCovered, withAlwaysCovered } from "@/lib/amc/covered-services";
 
 import {
   computeAmcPricing,
@@ -161,7 +162,8 @@ function buildFrequencyRows(data: AmcFormData, settings: AmcSettings): Frequency
   const allowedIds = new Set(offered.map((service) => service.id));
   const byId = new Map(offered.map((service) => [service.id, service]));
 
-  return data.serviceRows
+  /* The hotline and the call outs are always in the contract, first and covered (1 Dec 2026). */
+  return coveredFirst(withAlwaysCovered(data.serviceRows))
     .filter((row) => row.included && allowedIds.has(row.serviceId))
     .map((row) => {
       const service = byId.get(row.serviceId);
@@ -182,7 +184,7 @@ function buildFrequencyRows(data: AmcFormData, settings: AmcSettings): Frequency
           // A call-out is not counted in units, even with a scope section of its own.
           service.frequencyType !== "unlimited" &&
           service.frequencyType !== "covered",
-        frequency: formatFrequencyForPdf(service, row.frequency),
+        frequency: isAlwaysCovered(service.id) ? "Covered" : formatFrequencyForPdf(service, row.frequency),
         price: computeServiceRowPrice(row),
         reference: service.reference,
         equipment: row.equipment?.trim() ?? "",

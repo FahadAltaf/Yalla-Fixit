@@ -27,6 +27,7 @@ import { instalmentStatus } from "@/lib/amc/payments";
 import { performBoardAction } from "@/lib/server/amc/visits";
 import { overlapWarning, overlappingContracts } from "@/lib/server/amc/contract-overlaps";
 import { clientToFsmOnSigning } from "@/lib/server/amc/fsm-on-signing";
+import { queueAmcJobBooking } from "@/lib/server/amc/fsm-work-orders";
 import { prospectBecomesClient } from "@/lib/server/amc/contract-state";
 import { readAmcSettings } from "@/lib/server/amc/settings";
 import { configuredDeciders } from "@/lib/server/amc/site-visit-approvers";
@@ -340,6 +341,8 @@ async function undoTermination(admin: Admin, contractId: string, row: Row, confi
     const { error: vError } = await admin.from("amc_visits").update({ status, status_reason: null, updated_at: new Date().toISOString() }).eq("id", String(v.id)).eq("status", "cancelled");
     if (!vError) visitsRestored += 1;
   }
+  /* Booked in FSM again (2 Dec 2026): their appointments were cancelled with the termination. */
+  queueAmcJobBooking(admin, "ppm", ((visits ?? []) as Row[]).map((v) => String(v.id)), { id: null, label: null });
 
   /* The instalments it waived, owed again, their status from the date. */
   let instalmentsRestored = 0;
@@ -554,6 +557,11 @@ export async function endReplacedContract(admin: Admin, submissionId: string, ne
       await waiveInstalmentsAfter(admin, oldId, endOn, `Not owed: replaced by ${newNumber || "a new contract"}`);
       await fitAllowancesToEnd(admin, oldId, contract.startDate, endOn);
       if (endOn <= today) await setContractStatus(admin, oldId, contract.status, "terminated", { status_reason: `Replaced by ${newNumber || "a new contract"}` }, actor, "Replaced by a new contract");
+      else {
+        /* Its last day on the FSM contract slot now (a status change does it by itself). */
+        const { queueContractSlotSync } = await import("@/lib/server/amc/fsm-contract-slot");
+        queueContractSlotSync(admin, oldId, actor);
+      }
       ended += 1;
     }
     await admin
@@ -587,6 +595,28 @@ async function move(admin: Admin, row: Row, to: AmendmentStatus, changes: Row, a
 }
 
 export async function performAmendmentAction(
+  admin: Admin,
+  contractId: string,
+  amendmentId: string,
+  action: AmendmentAction,
+  actor: Actor,
+  rights: { canApprove: boolean; canOperate: boolean },
+  config: AmcConfig,
+) {
+  const result = await runAmendmentAction(admin, contractId, amendmentId, action, actor, rights, config);
+  /*
+    A change of the contract's last day or client (a termination applied,
+    undone or changed; a transfer; a property change) reaches its FSM
+    contract slot (1 Dec 2026). A status change does it by itself.
+  */
+  if (action.action === "apply" || action.action === "undo" || action.action === "change_termination") {
+    const { queueContractSlotSync } = await import("@/lib/server/amc/fsm-contract-slot");
+    queueContractSlotSync(admin, contractId, actor);
+  }
+  return result;
+}
+
+async function runAmendmentAction(
   admin: Admin,
   contractId: string,
   amendmentId: string,
@@ -857,6 +887,8 @@ async function replanAfterHold(admin: Admin, contractId: string, actor: Actor, c
       .update({ window_start: start, window_end: end, target_date: target, status: "not_scheduled", scheduled_start: null, scheduled_end: null, updated_at: new Date().toISOString() })
       .eq("id", String(v.id));
     if (error) continue;
+    /* Off the schedule: its FSM appointment is cancelled (2 Dec 2026). */
+    queueAmcJobBooking(admin, "ppm", [String(v.id)], { id: null, label: null });
     await admin.from("amc_visit_changes").insert({
       contract_id: contractId,
       visit_id: String(v.id),
@@ -868,6 +900,11 @@ async function replanAfterHold(admin: Admin, contractId: string, actor: Actor, c
       actor_label: actor.label,
     });
     n += 1;
+  }
+  /* New dates, so the numbers follow them again (1 Dec 2026). */
+  if (n) {
+    const { renumberVisits } = await import("@/lib/server/amc/ppm");
+    await renumberVisits(admin, contractId).catch(() => undefined);
   }
   return n;
 }

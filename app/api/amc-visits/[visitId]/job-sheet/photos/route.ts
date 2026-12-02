@@ -9,7 +9,8 @@ import { addVisitPhoto, visitOwner } from "@/lib/server/amc/job-sheets";
  * Photos on a visit's job sheet (before, after, fault, other). Stored
  * privately in amc-documents; added only while the sheet is a draft or
  * returned. multipart/form-data: `file` (JPEG, PNG or WebP, at most 10 MB),
- * `kind`, and optional `lineId`, `assetId`, `caption`.
+ * `kind`, and optional `lineId`, `assetId`, `caption`, and `checklistItemId`
+ * (the contract's PPM checklist item it proves).
  */
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const KINDS = ["before", "after", "fault", "other"] as const;
@@ -32,7 +33,8 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ visitId: s
   };
   const lineId = field("lineId");
   const assetId = field("assetId");
-  if ((lineId && !UUID.test(lineId)) || (assetId && !UUID.test(assetId))) return NextResponse.json({ error: "Invalid request" }, { status: 400 });
+  const checklistItemId = field("checklistItemId");
+  if ((lineId && !UUID.test(lineId)) || (assetId && !UUID.test(assetId)) || (checklistItemId && !UUID.test(checklistItemId))) return NextResponse.json({ error: "Invalid request" }, { status: 400 });
   try {
     const scope = await visitOwner(gate.admin, visitId);
     if (!scope.found) return NextResponse.json({ error: "Visit not found." }, { status: 404 });
@@ -42,7 +44,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ visitId: s
     const photo = await addVisitPhoto(
       gate.admin,
       visitId,
-      { bytes: new Uint8Array(await file.arrayBuffer()), kind: kind as (typeof KINDS)[number], lineId, assetId, caption: field("caption")?.slice(0, 300) ?? null },
+      { bytes: new Uint8Array(await file.arrayBuffer()), kind: kind as (typeof KINDS)[number], lineId, assetId, checklistItemId, caption: field("caption")?.slice(0, 300) ?? null },
       { id: gate.userId, label: gate.label },
     );
     return NextResponse.json({ photo }, { status: 201 });

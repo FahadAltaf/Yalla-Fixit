@@ -962,6 +962,11 @@ export async function performCallOutAction(admin: Admin, id: string, action: Cal
         throw new ContractError(`The call out stays open until its additional work is done or declined (${open.map((w) => String(w.work_no)).join(", ")}).`, 409);
       }
       await setStatus(admin, row, "closed", { closed_at: new Date().toISOString(), closed_by: actor.id }, actor, action.note);
+      /* The call out as a completed FSM work order: Non Billable when covered, Chargeable with its quotation (1 Dec 2026). */
+      {
+        const { queueAmcJobToFsm } = await import("@/lib/server/amc/fsm-work-orders");
+        queueAmcJobToFsm(admin, "call_out", id, actor);
+      }
       if (skipped) await recordFsmQuotationSkip(admin, "call_out", id, skipped, actor);
       /* The visit was delivered: a covered call out consumes its unit (an unlimited one is counted). */
       if (handyman) await consumeHandymanHours(admin, row, handyman, `Handyman job ${no} closed`, actor);

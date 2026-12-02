@@ -59,6 +59,8 @@ export type AmcSendInput = {
   /* The document as a PDF, attached to the email. */
   pdf_base64?: string;
   pdf_filename?: string;
+  /* 2 Dec 2026: the checks and Zoho FSM's proposal number, nothing sent. */
+  number_only?: boolean;
 };
 
 export interface AmcSendResult {
@@ -78,6 +80,13 @@ export const amcSubmissionsService = {
     executeRESTBackend<AmcSendResult>("/api/amc-submissions/send", {
       method: "POST",
       body: input as unknown as Record<string, unknown>,
+    }),
+
+  /* The proposal's number from Zoho FSM before it is shared (2 Dec 2026); changed when it took a new one. */
+  proposalNumber: async (input: Pick<AmcSendInput, "id" | "deliver">): Promise<{ proposal_number: string | null; changed: boolean }> =>
+    executeRESTBackend<{ proposal_number: string | null; changed: boolean }>("/api/amc-submissions/send", {
+      method: "POST",
+      body: { ...input, document: "proposal", number_only: true } as unknown as Record<string, unknown>,
     }),
 
   decide: async (

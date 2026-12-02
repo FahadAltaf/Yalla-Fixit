@@ -18,14 +18,12 @@ import {
   checkInternalTransition,
 } from "@/lib/amc/workflow";
 import { submittableProblem } from "@/lib/server/amc/pricing";
-import { submissionRateProblem } from "@/lib/server/amc/rate-card";
+import { PROPOSAL_RATE_CARD_ON, submissionRateProblem } from "@/lib/server/amc/rate-card";
 import { notifyProposalEvent } from "@/lib/server/amc/notifications";
 import { decideStep, shareProposal } from "@/lib/server/amc/approval-ladder";
 import { readAmcConfig } from "@/lib/server/amc/config";
 import { ContractError } from "@/lib/server/amc/contracts";
 import { siteVisitProblem } from "@/lib/server/amc/enquiry-proposal";
-import { checkTerm } from "@/lib/amc/contract-lifecycle";
-import { proposalTermMonths } from "@/lib/amc/contracts";
 
 import { overlapWarning, overlappingContracts } from "@/lib/server/amc/contract-overlaps";
 /**
@@ -142,7 +140,7 @@ export async function POST(req: NextRequest) {
     if (!check.ok) return NextResponse.json({ error: check.error }, { status: check.status });
     /* DEV-501: a rate above the rate card needs its reason. */
     const problem =
-      submittableProblem(existing.services ?? []) ?? aboveCardProblem(existing.services ?? []) ?? (await submissionRateProblem(admin, existing.id));
+      submittableProblem(existing.services ?? []) ?? (PROPOSAL_RATE_CARD_ON ? (aboveCardProblem(existing.services ?? []) ?? (await submissionRateProblem(admin, existing.id))) : null);
     if (problem) return NextResponse.json({ error: problem }, { status: 400 });
     const submitConfig = await readAmcConfig(admin);
     /* BRD 5.7: the contract term, against the configured minimum, before it goes for approval. */
@@ -155,9 +153,10 @@ export async function POST(req: NextRequest) {
     if (dates?.payment_plan === "custom" && !submitConfig.payments.customPlanAllowed) {
       return NextResponse.json({ error: "Custom payment plans are switched off in AMC configuration (Approvals and payments). Choose one of the standard plans." }, { status: 400 });
     }
-    const term = dates?.customer?.startDate && dates.customer.endDate ? proposalTermMonths(dates.customer.startDate, dates.customer.endDate) : null;
-    const termProblem = term !== null ? checkTerm(term, submitConfig.contracts) : null;
-    if (termProblem) return NextResponse.json({ error: `${termProblem} This proposal runs ${term} months.` }, { status: 400 });
+    /* 1 Dec 2026 (the user): any end date the coordinator types; only an end before the start is refused. */
+    if (dates?.customer?.startDate && dates.customer.endDate && dates.customer.endDate <= dates.customer.startDate) {
+      return NextResponse.json({ error: "The proposal's end date is before its start date." }, { status: 400 });
+    }
     /* BRD 5.2: the site visit a commercial proposal needs (flag or block, from configuration). */
     const visit = await siteVisitProblem(admin, existing.id, submitConfig);
     if (visit.block) return NextResponse.json({ error: visit.block }, { status: 409 });
@@ -230,7 +229,7 @@ export async function POST(req: NextRequest) {
     /* And, when the rate card priced it, every ticked line has a rate at an allowed frequency (BRD 5.3). */
     /* DEV-501: a rate above the rate card needs its reason. */
     const problem =
-      submittableProblem(existing.services ?? []) ?? aboveCardProblem(existing.services ?? []) ?? (await submissionRateProblem(admin, existing.id));
+      submittableProblem(existing.services ?? []) ?? (PROPOSAL_RATE_CARD_ON ? (aboveCardProblem(existing.services ?? []) ?? (await submissionRateProblem(admin, existing.id))) : null);
     if (problem) {
       return NextResponse.json({ error: problem }, { status: 400 });
     }

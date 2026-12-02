@@ -35,7 +35,7 @@ import {
 } from "@/lib/amc/proposal-rules";
 import { approvalChecklist, type ChecklistLine } from "@/lib/amc/approval-checklist";
 import { readAmcConfig } from "@/lib/server/amc/config";
-import { rateCardInForce } from "@/lib/server/amc/rate-card";
+import { proposalRateCard } from "@/lib/server/amc/rate-card";
 import { stepDeciders, viewerDecidesStep, viewerDecidesSteps } from "@/lib/server/amc/approval-ladder";
 import { ActionType, ResourceType } from "@/types/types";
 import type {
@@ -182,7 +182,7 @@ function planFields(payload: { payment_plan?: PaymentPlan; payment_plan_custom?:
 /* The card in force today, or null (none published, or the update not applied). */
 async function pricingCard(admin: Awaited<ReturnType<typeof createAdminServerClient>>) {
   try {
-    const version = await rateCardInForce(admin);
+    const version = await proposalRateCard(admin);
     return version ? { id: version.id, card: version.card } : null;
   } catch (error) {
     console.error("AMC rate card read failed; pricing as entered:", error);
@@ -534,8 +534,13 @@ export async function GET(req: NextRequest) {
     ];
   }
 
-  /* The search, on top of who is visible (scoped). */
-  const orFilter = searchClauses?.join(",") ?? null;
+  /*
+    The search, on top of who is visible (scoped). A proposal shared since
+    numbers come from Zoho FSM is found by its old portal number too (2 Dec
+    2026); before 20261202100000 that column is missing and left out.
+  */
+  const orFilterWith = (portal: boolean) =>
+    searchClauses ? [...searchClauses, ...(portal ? [`portal_number.ilike.${term}`] : [])].join(",") : null;
 
   /*
     Newest proposal first, by when it was RAISED.
@@ -548,7 +553,8 @@ export async function GET(req: NextRequest) {
     this list is the record of what has been raised. The id breaks ties so
     a row can never appear on two pages.
   */
-  const pageQueryWith = (columns: string) => {
+  const pageQueryWith = (columns: string, portal = false) => {
+    const orFilter = orFilterWith(portal);
     let query = admin
       .from("amc_submissions")
       .select(columns, { count: "exact" })
@@ -560,9 +566,9 @@ export async function GET(req: NextRequest) {
     if (status) query = query.eq("status", status);
     return query;
   };
-  const pageQuery = pageQueryWith(LIST_COLUMNS_V2).then(async (result) =>
-    result.error && missingColumn(result.error) ? pageQueryWith(LIST_COLUMNS) : result,
-  );
+  const pageQuery = pageQueryWith(LIST_COLUMNS_V2, Boolean(term))
+    .then(async (result) => (result.error && missingColumn(result.error) && term ? pageQueryWith(LIST_COLUMNS_V2) : result))
+    .then(async (result) => (result.error && missingColumn(result.error) ? pageQueryWith(LIST_COLUMNS) : result));
 
   const { data, error, count } = await pageQuery;
   if (error) {

@@ -23,6 +23,7 @@ import { ConfigSectionForm } from "./section-form";
 import { TemplatesEditor } from "./templates-editor";
 import { ModuleGuide } from "@/components/dashboard/extensions/amc-contracts/module-guide";
 import { AmcOpsSettingsSections } from "@/components/dashboard/extensions/amc-contracts/amc-ops-settings";
+import { PpmChecklistTemplates } from "@/components/dashboard/extensions/amc-contracts/ppm-checklist-editor";
 import { hasResourceAction } from "@/lib/role-permissions";
 import { ActionType, ResourceType } from "@/types/types";
 
@@ -230,6 +231,8 @@ export function AmcConfigurationPage() {
           generalApprovers={approverEmails ? { emails: approverEmails, canEdit: isAdmin, save: saveApprovers } : null}
         />
       ) : null}
+
+      {view === "checklists" ? <PpmChecklistTemplates /> : null}
 
       {view === "operations" ? <AmcOpsSettingsSections /> : null}
 

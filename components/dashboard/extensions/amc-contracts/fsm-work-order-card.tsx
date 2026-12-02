@@ -1,0 +1,163 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { Database, RefreshCw, Send } from "lucide-react";
+import { toast } from "sonner";
+
+import { SubmitButton } from "@/components/dashboard/shared/kaizen-states";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { amcFresh, amcRequest } from "@/lib/amc/http-cache";
+import type { AmcJobKind } from "@/lib/amc/fsm-work-order";
+
+import { formatDateTime } from "./contract-status";
+
+/*
+  The job's Zoho FSM work order and appointment (1-2 Dec 2026, the user).
+  A scheduled job is booked in FSM for its crew; a closed one is completed
+  there. Shows the numbers, why FSM does not have it when it refused, and a
+  button to send it (again). Nothing shows for a job not scheduled yet, or
+  while sending is switched off on the server and nothing was sent.
+*/
+
+interface FsmJobState {
+  migrated: boolean;
+  enabled: boolean;
+  done: boolean;
+  want: "book" | "cancel" | "leave";
+  canSend: boolean;
+  fsm_work_order_id?: string | null;
+  fsm_work_order_name?: string | null;
+  fsm_appointment_id?: string | null;
+  fsm_appointment_name?: string | null;
+  fsm_completed_at?: string | null;
+  fsm_synced_at?: string | null;
+  fsm_sync_error?: string | null;
+}
+
+type SendResult = {
+  ok: boolean;
+  state?: string;
+  message?: string;
+  note?: string;
+  workOrderName?: string | null;
+  appointmentName?: string | null;
+  completed?: boolean;
+};
+
+const SENT: Record<string, string> = {
+  booked: "Booked in Zoho FSM",
+  rescheduled: "Moved in Zoho FSM",
+  cancelled: "Cancelled in Zoho FSM",
+  unchanged: "Zoho FSM already has it",
+  skipped: "Nothing to send to Zoho FSM",
+};
+
+export function FsmWorkOrderCard({ kind, id, refreshKey = 0 }: { kind: AmcJobKind; id: string; refreshKey?: number }) {
+  const [state, setState] = useState<FsmJobState | null>(null);
+  const [busy, setBusy] = useState(false);
+  const url = `/api/amc-fsm-jobs/${kind}/${id}`;
+
+  const load = useCallback(() => amcFresh(() => amcRequest<FsmJobState>(url)), [url]);
+  useEffect(() => {
+    let current = true;
+    load().then(
+      (s) => current && setState(s),
+      () => current && setState(null),
+    );
+    return () => {
+      current = false;
+    };
+  }, [load, refreshKey]);
+
+  if (!state || !state.migrated) return null;
+  const workOrder = state.fsm_work_order_name ?? state.fsm_work_order_id ?? null;
+  const appointment = state.fsm_appointment_name ?? state.fsm_appointment_id ?? null;
+  const completed = Boolean(state.fsm_completed_at);
+  /* Something FSM should have that it does not: a closed job not completed there, or a scheduled one not booked. */
+  const owed = state.done ? !completed : state.want === "book" ? !appointment : false;
+  if (!workOrder && !(state.enabled && owed)) return null;
+
+  const send = async () => {
+    setBusy(true);
+    try {
+      const r = await amcRequest<SendResult>(url, { method: "POST" });
+      if (!r.ok) toast.error(r.message ?? "Zoho FSM did not take it.");
+      else if (state.done) toast.success(`${r.completed ? "Completed" : "Sent"} in Zoho FSM as ${r.workOrderName ?? "a work order"}${r.note ? `. ${r.note}` : ""}`);
+      else toast.success(`${SENT[r.state ?? ""] ?? "Sent to Zoho FSM"}${r.appointmentName ? ` (${r.appointmentName})` : ""}${r.message ? `. ${r.message}` : ""}`);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Zoho FSM did not take it.");
+    } finally {
+      setBusy(false);
+      setState(await load().catch(() => state));
+    }
+  };
+
+  const again = Boolean(workOrder || state.fsm_sync_error);
+  const sendButton = state.canSend ? (
+    <SubmitButton
+      size="sm"
+      variant="outline"
+      pending={busy}
+      pendingLabel="Sending…"
+      icon={again ? <RefreshCw className="size-4" /> : <Send className="size-4" />}
+      onClick={() => void send()}
+    >
+      {again ? "Send to FSM again" : "Send to FSM"}
+    </SubmitButton>
+  ) : null;
+
+  if (state.fsm_sync_error || (owed && state.enabled)) {
+    const title = state.fsm_sync_error
+      ? "Zoho FSM did not take the last change"
+      : state.done
+        ? workOrder
+          ? `Not completed in Zoho FSM yet (${workOrder})`
+          : "Not in Zoho FSM yet"
+        : "Not booked in Zoho FSM yet";
+    const description =
+      state.fsm_sync_error ??
+      (state.done
+        ? "The closed job is completed in FSM, Non Billable when covered."
+        : "A job with a date and a crew is booked in FSM for that crew, so it is in their FSM app.");
+    return (
+      <Alert variant={state.fsm_sync_error ? "warning" : "default"}>
+        <Database className={state.fsm_sync_error ? "text-warning" : undefined} />
+        <AlertTitle>{title}</AlertTitle>
+        <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
+          <span>
+            {description}
+            {workOrder && state.fsm_sync_error ? (
+              <span className="text-muted-foreground">
+                {" "}
+                In FSM as {workOrder}
+                {appointment ? `, appointment ${appointment}` : ""}.
+              </span>
+            ) : null}
+          </span>
+          {sendButton}
+        </AlertDescription>
+      </Alert>
+    );
+  }
+
+  return (
+    <div className="bg-muted/30 flex flex-wrap items-center justify-between gap-3 rounded-lg border px-3 py-2.5 text-sm">
+      <span className="flex items-center gap-2">
+        <Database className="text-success size-4" />
+        <span>
+          In Zoho FSM as <span className="font-medium tabular-nums">{workOrder}</span>
+          {appointment ? (
+            <>
+              {" "}
+              · appointment <span className="font-medium tabular-nums">{appointment}</span>
+            </>
+          ) : null}
+          <span className="text-muted-foreground">
+            {completed ? " · completed" : appointment ? " · booked for the crew" : ""}
+            {state.fsm_synced_at ? ` · ${formatDateTime(state.fsm_synced_at)}` : ""}
+          </span>
+        </span>
+      </span>
+    </div>
+  );
+}

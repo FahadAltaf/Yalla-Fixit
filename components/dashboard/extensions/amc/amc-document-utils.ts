@@ -51,11 +51,12 @@ async function renderAmcFile(
   data: AmcComputedData,
   format: AmcFileFormat,
   onProgress?: (progress: AmcBuildProgress) => void,
+  watermark?: string,
 ): Promise<BuiltAmcFile> {
   const blob =
     format === "docx"
       ? await (await import("./amc-docx")).generateAmcDocxBlob(data)
-      : await generateAmcPDFBlob(data, { ...PDF_OPTIONS, onProgress });
+      : await generateAmcPDFBlob(data, { ...PDF_OPTIONS, onProgress, watermark });
   return {
     blob,
     filename: getAmcFilename(
@@ -78,12 +79,16 @@ export async function buildAmcPdf(
   documentDate?: string | null,
   format: AmcFileFormat = "pdf",
   onProgress?: (progress: AmcBuildProgress) => void,
+  /* "Draft" on a contract downloaded before the client approved (1 Dec 2026); PDF only. */
+  watermark?: string,
 ): Promise<BuiltAmcFile> {
-  return renderAmcFile(
+  const built = await renderAmcFile(
     computeAmcData(formData, documentType, settings, documentDate),
     format,
     onProgress,
+    watermark,
   );
+  return watermark ? { ...built, filename: built.filename.replace(/\.(pdf|docx)$/, "_DRAFT.$1") } : built;
 }
 
 /**
@@ -133,6 +138,7 @@ export async function buildAmcPdfFromSubmission(
   /* Live settings, for a submission that has not been sent yet. */
   liveSettings?: AmcSettings,
   format: AmcFileFormat = "pdf",
+  watermark?: string,
 ): Promise<BuiltAmcFile> {
   const type = documentType ?? resolveViewDocumentType(submission);
   const key = [
@@ -140,6 +146,7 @@ export async function buildAmcPdfFromSubmission(
     submission.updated_at,
     type,
     format,
+    watermark ?? "",
     hashText(
       JSON.stringify([
         liveSettings ?? null,
@@ -151,7 +158,7 @@ export async function buildAmcPdfFromSubmission(
   const cached = BUILT_CACHE.get(key);
   if (cached) return cached;
 
-  const build = buildUncached(submission, type, liveSettings, format);
+  const build = buildUncached(submission, type, liveSettings, format, watermark);
   BUILT_CACHE.set(key, build);
   /* A failed build is not kept, so Try again really tries again. */
   build.catch(() => BUILT_CACHE.delete(key));
@@ -166,6 +173,7 @@ function buildUncached(
   type: AmcDocumentType,
   liveSettings: AmcSettings | undefined,
   format: AmcFileFormat,
+  watermark?: string,
 ): Promise<BuiltAmcFile> {
   return buildAmcPdf(
     submissionToFormData(submission),
@@ -180,6 +188,8 @@ function buildUncached(
       ? submission.contract_sent_at
       : submission.proposal_sent_at,
     format,
+    undefined,
+    watermark,
   );
 }
 

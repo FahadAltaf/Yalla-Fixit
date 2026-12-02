@@ -245,6 +245,7 @@ function AddressBody({
       clientId={clientId}
       address={address}
       requireComplete={!full}
+      hideAreas
       defaults={{
         community: defaults?.community ?? null,
         property_type: snaggingType(defaults?.unitType ?? amc?.unitType, defaults?.propertyCategory ?? amc?.propertyCategory),
