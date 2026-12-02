@@ -798,6 +798,31 @@ export function canApproveAmc(
  * off stays on file -- proposals that already carry it still render --
  * but is not offered on a new one.
  */
+/*
+  Switched off for now (1 Dec 2026, the user): fire and life safety, gas
+  detection, manpower (cleaners, office boy) and swimming pool. They stay on
+  file, so a proposal that already carries one still renders; they are not
+  offered on a new one. Pest control stays.
+*/
+export const SUSPENDED_SERVICE_IDS: ReadonlySet<string> = new Set([
+  "fire-alarm",
+  "fire-fighting",
+  "fire-extinguishers",
+  "emergency-lighting",
+  "kitchen-fire-suppression",
+  "gas-leak-detection",
+  "office-cleaner",
+  "home-cleaner",
+  "office-boy",
+  "building-cleaner",
+  "pool-maintenance",
+]);
+
+/* Renamed (1 Dec 2026, the user), also where the settings saved the old name. */
+const RENAMED: Record<string, { from: readonly string[]; to: string }> = {
+  "ac-ppm": { from: ["AC Service (PPM)", "AC Service", "AC service"], to: "Air conditioning PPM and service" },
+};
+
 export function servicesForProperty(
   settings: Pick<AmcSettings, "services">,
   /** The property type, or the types to try (a proposal's full type, then its rate model). */
@@ -805,8 +830,12 @@ export function servicesForProperty(
 ): AmcServiceDefinition[] {
   /* A type also answers to its family (a townhouse to villa), as on the rate card. */
   const types = unitType ? modelChain(unitType) : [];
-  return settings.services.filter((service) => {
+  return settings.services.map((service) => {
+    const rename = RENAMED[service.id];
+    return rename && rename.from.includes(service.label) ? { ...service, label: rename.to } : service;
+  }).filter((service) => {
     if (service.enabled === false) return false;
+    if (SUSPENDED_SERVICE_IDS.has(service.id)) return false;
     if (types.length === 0) return true;
     /* The list wins where it is set; the old flag answers for services
        saved before property types could be chosen. */

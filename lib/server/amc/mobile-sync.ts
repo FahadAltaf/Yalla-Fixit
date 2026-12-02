@@ -296,6 +296,18 @@ async function ppmHead(tech: MobileTechnician, id: string): Promise<{ v: Row; cu
   });
   /* The visit's passes and the property's (the property's need the row). */
   const passesRead = visitRead.then(({ data }) => visitPassRows(admin, "visit", id, str(one(data?.contract)?.property_id)));
+  /* The contract's PPM checklist moves it too (2 Dec 2026): the coordinator edits it without touching the visit. "-" before 20261203100000. */
+  const checklistRead = visitRead.then(({ data }) => {
+    const contractId = str(data?.contract_id) ?? str(one(data?.contract)?.id);
+    if (!contractId) return "c0";
+    return admin
+      .from("amc_contract_checklist_items")
+      .select("updated_at", { count: "exact" })
+      .eq("contract_id", contractId)
+      .order("updated_at", { ascending: false })
+      .limit(1)
+      .then((r) => (r.error ? "c-" : `c${r.count ?? 0}:${str((r.data?.[0] as Row | undefined)?.updated_at) ?? ""}`));
+  });
   /*
     The office's Start visit (18 Nov 2026, migration 20261118120000): its
     own stamp, with the status left as it was until the crew arrives. Read
@@ -308,13 +320,14 @@ async function ppmHead(tech: MobileTechnician, id: string): Promise<{ v: Row; cu
     .eq("id", id)
     .maybeSingle<Row>()
     .then((r) => (r.error ? null : str(r.data?.started_at)));
-  const [{ data: v, error }, sheetRead, photoRead, passes, rules, startedAt] = await Promise.all([
+  const [{ data: v, error }, sheetRead, photoRead, passes, rules, startedAt, checklistStamp] = await Promise.all([
     visitRead,
     admin.from("amc_visit_job_sheets").select("updated_at").eq("visit_id", id).maybeSingle<Row>(),
     admin.from("amc_visit_photos").select("created_at", { count: "exact" }).eq("visit_id", id).order("created_at", { ascending: false }).limit(1),
     passesRead,
     rulesRead,
     startedRead,
+    checklistRead,
   ]);
   if (error) throw new ContractError(error.message, 500);
   if (!v || !onCrew(v, tech.fsmId)) throw new ContractError("Visit not found.", 404);
@@ -328,14 +341,14 @@ async function ppmHead(tech: MobileTechnician, id: string): Promise<{ v: Row; cu
     sheetUpdatedAt: str(sheetRead.data?.updated_at),
     photoCount: photoRead.count ?? 0,
     latestPhotoAt: str((photoRead.data?.[0] as Row | undefined)?.created_at),
-  }) + `|${access}|${startedAt ?? "-"}`;
+  }) + `|${access}|${startedAt ?? "-"}|${checklistStamp}`;
   /* Started: the office's stamp, or (before it, and for visits started the old way) a status past planning. */
   const officeStarted = Boolean(startedAt) || !PLANNABLE_STATUSES.includes(String(v.status) as VisitStatus);
   return { v, current, officeStarted };
 }
 
-/* The shape of a planned visit's payload: p2 added photo categories; p3 the property brief; p4 the visit's passes; p5 each check's category (17 Nov 2026); p6 the property's passes and each pass's type (18 Nov). */
-const PPM_PAYLOAD = "p6|";
+/* The shape of a planned visit's payload: p2 added photo categories; p3 the property brief; p4 the visit's passes; p5 each check's category (17 Nov 2026); p6 the property's passes and each pass's type (18 Nov); p7 the contract's PPM checklist items and each photo's checklist item (2 Dec). */
+const PPM_PAYLOAD = "p7|";
 
 /** Where the portal files a record's own passes (lib/server/amc/field-access): a planned visit's are "visit". */
 type PassLevel = "visit" | "call_out" | "additional_work";
@@ -614,8 +627,9 @@ async function ppmDetail(tech: MobileTechnician, id: string, version: string | u
     /* The document the phone edits and sends back as it is (lib/amc/job-sheets jobSheetSchema). */
     sheet: view.sheet,
     lines: view.lines.map((l) => ({ lineId: l.id, outcome: l.outcome, outcomeGroup: l.outcomeGroup, outcomeReason: l.outcomeReason })),
-    checklist: view.checklist.map((c) => ({ lineId: c.lineId, assetId: c.assetId, label: c.label, category: c.category, result: c.result, note: c.note })),
-    photos: view.photos.map((p) => ({ id: p.id, kind: p.kind, category: p.category, line_id: p.lineId, caption: p.caption, url: p.url, created_at: p.createdAt })),
+    /* contractItemId and photoRequired (2 Dec 2026): the contract's PPM checklist; open items come with result null. */
+    checklist: view.checklist.map((c) => ({ lineId: c.lineId, assetId: c.assetId, contractItemId: c.contractItemId, photoRequired: c.photoRequired, label: c.label, category: c.category, result: c.result, note: c.note })),
+    photos: view.photos.map((p) => ({ id: p.id, kind: p.kind, category: p.category, line_id: p.lineId, checklist_item_id: p.contractItemId, caption: p.caption, url: p.url, created_at: p.createdAt })),
     assets: view.assets,
     outcome_groups: Object.entries(OUTCOME_GROUPS).map(([key, g]) => ({ key, label: g.label, reasons: [...g.reasons] })),
   };
@@ -1241,7 +1255,15 @@ export async function applyMobilePush(tech: MobileTechnician, raw: unknown[], fi
           const added = await addVisitPhoto(
             admin,
             visitId,
-            { id: m.entity_id, bytes, kind: m.payload.kind, lineId: m.payload.line_id ?? null, caption: m.payload.caption ?? null, category: m.payload.category ?? null },
+            {
+              id: m.entity_id,
+              bytes,
+              kind: m.payload.kind,
+              lineId: m.payload.line_id ?? null,
+              caption: m.payload.caption ?? null,
+              category: m.payload.category ?? null,
+              checklistItemId: m.payload.checklist_item_id ?? null,
+            },
             actor,
           );
           result(added.duplicate ? "duplicate" : "applied");

@@ -40,6 +40,13 @@ export async function setContractStatus(
   if (!data?.length) throw new ContractError("Someone else changed this contract a moment ago. Reload it.", 409);
   await recordStatusChange(admin, { entityType: "contract", entityId: contractId, from, to, reason, actor: { id: actor.id, label: actor.label } });
   if (to === "signed" || to === "pending_initial_payment" || to === "active") await markEnquiryWon(admin, contractId, actor);
+  /* Its slot on the FSM client follows the status and dates (1 Dec 2026, DEV-377); after the answer, never failing it. */
+  try {
+    const { queueContractSlotSync } = await import("@/lib/server/amc/fsm-contract-slot");
+    queueContractSlotSync(admin, contractId, actor);
+  } catch {
+    /* FSM is optional here. */
+  }
 }
 
 /**

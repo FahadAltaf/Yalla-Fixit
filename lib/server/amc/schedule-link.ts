@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
+import { queueAmcJobBooking } from "@/lib/server/amc/fsm-work-orders";
 import { findOrCreateDraftVersion } from "@/lib/server/schedule-entries";
 import { DEFAULT_ORG_TIMEZONE, addDaysToDateString, zonedDateString, zonedMinutesOfDay, zonedTimeToUtc } from "@/lib/scheduling/org-time";
 
@@ -12,10 +13,10 @@ import { DEFAULT_ORG_TIMEZONE, addDaysToDateString, zonedDateString, zonedMinute
  * the source of truth; this writes, moves and removes the board entry to
  * match it after each change in AMC.
  *
- * The entry is free text (no FSM work order or appointment), so publishing a
- * day never sends it to Zoho FSM: technicians do AMC jobs in the YFI app (the
- * user's decision, 25 Nov 2026). On the board it is read only; it is changed
- * from AMC.
+ * The entry is free text, so publishing a day never sends it to Zoho FSM; on
+ * the board it is read only and changed from AMC. Its FSM work order and
+ * appointment are kept by lib/server/amc/fsm-work-orders.ts (2 Dec 2026),
+ * queued from here after every change.
  *
  * Before migration 20261125100000 the columns are missing: nothing is written
  * and the board is as before. A past day with no version on the board is left
@@ -120,14 +121,18 @@ async function loadJob(admin: Admin, kind: AmcEntryKind, id: string): Promise<Jo
   };
 }
 
-/** The board entries showing this AMC record on any day's current version. */
+/**
+ * The board entries showing this AMC record: on any day's current version,
+ * and on its published version when a draft revision is open on top of it
+ * (1 Dec 2026: the published day kept the old crew).
+ */
 async function currentEntries(admin: Admin, kind: AmcEntryKind, id: string): Promise<{ rows: Row[]; ready: boolean }> {
   const { data, error } = await admin
     .from("schedule_entries")
-    .select("id, schedule_version_id, schedule_versions!inner(schedule_date, is_current)")
+    .select("id, schedule_version_id, schedule_versions!inner(schedule_date, is_current, status)")
     .eq("amc_kind", kind)
     .eq("amc_record_id", id)
-    .eq("schedule_versions.is_current", true);
+    .or("is_current.eq.true,status.eq.published", { referencedTable: "schedule_versions" });
   if (error) return { rows: [], ready: !missing(error) ? true : false };
   return { rows: (data ?? []) as Row[], ready: true };
 }
@@ -138,6 +143,12 @@ async function currentEntries(admin: Admin, kind: AmcEntryKind, id: string): Pro
  * cancelled. Never throws: the AMC change has already been saved.
  */
 export async function syncAmcScheduleEntry(admin: Admin, kind: AmcEntryKind, id: string, actorId: string | null): Promise<void> {
+  /*
+    Its Zoho FSM appointment follows too (2 Dec 2026: AMC jobs in the
+    technicians' FSM app when scheduled). Only a change is sent, so the board
+    re-saving the jobs of a day it opens sends nothing new.
+  */
+  queueAmcJobBooking(admin, kind, [id], { id: actorId, label: null });
   try {
     const [job, existing] = await Promise.all([loadJob(admin, kind, id), currentEntries(admin, kind, id)]);
     if (!existing.ready) return; /* not migrated */
@@ -145,14 +156,32 @@ export async function syncAmcScheduleEntry(admin: Admin, kind: AmcEntryKind, id:
     const date = placed ? zonedDateString(job!.start, DEFAULT_ORG_TIMEZONE) : null;
     const version = date && actorId ? await findOrCreateDraftVersion(admin as never, date, actorId, DEFAULT_ORG_TIMEZONE).catch(() => null) : null;
 
-    /* Off every other day it was on (moved, or no longer placed). */
-    const stale = existing.rows.filter((r) => !version || String(r.schedule_version_id) !== version.version.id).map((r) => String(r.id));
+    /*
+      The versions of its day that show it: the current one, and the
+      published one under an open draft revision. An AMC entry is never sent
+      to FSM by publishing, so both are kept as AMC has it, and no revision
+      is opened just for it (1 Dec 2026, the user: the board kept the old crew).
+    */
+    const targets: string[] = version ? [version.version.id] : [];
+    if (version && version.version.status !== "published") {
+      const { data: published } = await admin
+        .from("schedule_versions")
+        .select("id")
+        .eq("schedule_date", date)
+        .eq("status", "published")
+        .order("version_number", { ascending: false })
+        .limit(1)
+        .maybeSingle<Row>();
+      if (published && String(published.id) !== version.version.id) targets.push(String(published.id));
+    }
+
+    /* Off every other day and version it was on (moved, or no longer placed). */
+    const stale = existing.rows.filter((r) => !targets.includes(String(r.schedule_version_id))).map((r) => String(r.id));
     if (stale.length) await admin.from("schedule_entries").delete().in("id", stale);
     if (!placed || !version || !job) return;
 
     const minutes = zonedMinutesOfDay(job.start, DEFAULT_ORG_TIMEZONE);
-    const row = {
-      schedule_version_id: version.version.id,
+    const base = {
       entry_type: "free_text",
       shift: minutes >= 18 * 60 || minutes < 6 * 60 ? "night" : "day",
       operating_date: date,
@@ -172,10 +201,12 @@ export async function syncAmcScheduleEntry(admin: Admin, kind: AmcEntryKind, id:
       amc_ref: job.ref,
       updated_by: actorId,
     };
+    for (const versionId of targets) {
+    const row = { ...base, schedule_version_id: versionId };
     const { data: kept } = await admin
       .from("schedule_entries")
       .select("id")
-      .eq("schedule_version_id", version.version.id)
+      .eq("schedule_version_id", versionId)
       .eq("amc_kind", kind)
       .eq("amc_record_id", id)
       .maybeSingle<Row>();
@@ -194,6 +225,7 @@ export async function syncAmcScheduleEntry(admin: Admin, kind: AmcEntryKind, id:
       .from("schedule_entry_assignments")
       .insert(job.technicianIds.map((t) => ({ schedule_entry_id: entryId, technician_fsm_id: t })));
     if (assignError) console.warn("[amc:schedule-link] crew not placed on the board:", assignError.message);
+    }
   } catch (e) {
     console.error(`[amc:schedule-link] ${kind} ${id} not mirrored on the Scheduling board:`, e instanceof Error ? e.message : e);
   }

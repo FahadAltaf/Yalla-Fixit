@@ -183,6 +183,8 @@ export const jobSheetSchema = z
           .object({
             lineId: uuid.optional().nullable(),
             assetId: uuid.optional().nullable(),
+            /* The contract's PPM checklist item it answers (2 Dec 2026). */
+            contractItemId: uuid.optional().nullable(),
             label: text(300).min(1),
             /* The technician's own grouping, typed (migration 20261117100000). */
             category: optionalText(100),

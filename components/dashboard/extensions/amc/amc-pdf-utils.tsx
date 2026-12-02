@@ -37,6 +37,8 @@ export interface PDFGeneratorOptions {
   scale?: number;
   imageFormat?: "JPEG" | "PNG";
   imageQuality?: number;
+  /** Written across every page (1 Dec 2026: "Draft" on a contract downloaded before approval). */
+  watermark?: string;
 }
 
 /* Waits for React to commit, fonts to load and every image in the
@@ -111,6 +113,22 @@ export async function captureAmcBrochureImage(
   }
 }
 
+/* Large, light and diagonal, across the page's middle, so the page stays readable under it. */
+function drawWatermark(pdf: InstanceType<typeof jsPDF>, text: string, width: number, height: number) {
+  const doc = pdf as unknown as { GState?: new (o: { opacity: number }) => unknown; setGState?: (g: unknown) => void };
+  pdf.saveGraphicsState();
+  try {
+    if (doc.GState && doc.setGState) doc.setGState(new doc.GState({ opacity: 0.14 }));
+  } catch {
+    /* No transparency: the colour alone keeps it light. */
+  }
+  pdf.setTextColor(190, 30, 45);
+  pdf.setFont("helvetica", "bold");
+  pdf.setFontSize(120);
+  pdf.text(text, width / 2, height / 2, { angle: 45, align: "center", baseline: "middle" });
+  pdf.restoreGraphicsState();
+}
+
 export async function generateAmcPDFBlob(
   data: AmcComputedData,
   options: PDFGeneratorOptions = {},
@@ -141,6 +159,7 @@ export async function generateBrandedPdfBlob(
     imageQuality = 0.82,
     cover = false,
     onProgress,
+    watermark,
   } = options;
   onProgress?.({ stage: "layout" });
   await yieldToBrowser();
@@ -273,6 +292,7 @@ export async function generateBrandedPdfBlob(
       }
 
       pdf.addImage(imgData, imageFormat, 0, 0, PAGE_W_MM, PAGE_H_MM);
+      if (watermark) drawWatermark(pdf, watermark, PAGE_W_MM, PAGE_H_MM);
     }
 
     onProgress?.({ stage: "saving" });

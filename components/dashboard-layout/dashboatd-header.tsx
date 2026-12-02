@@ -38,6 +38,7 @@ const AMC_SECTIONS: Record<string, { label: string; href?: string }> = {
   reports: { label: "Reports" },
   settings: { label: "Operations settings" },
   "fsm-services": { label: "FSM mapping" },
+  fsm: { label: "FSM mapping" },
   payments: { label: "Payments" },
   board: { label: "Visit board" },
   "job-reviews": { label: "Approvals & reviews" },

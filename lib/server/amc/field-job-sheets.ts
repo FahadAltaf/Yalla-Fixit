@@ -194,7 +194,7 @@ export async function fieldJobSheetView(admin: Admin, kind: FieldSheetKind, id: 
     sheet ? admin.from("amc_visit_checklist_items").select("*").eq("job_sheet_id", String(sheet.id)).order("sort_order") : null,
   ]);
   view.assets = assets;
-  view.photos = photos.map((p) => ({ id: p.id, kind: p.kind, category: p.category, lineId: null, assetId: null, caption: p.caption, url: p.url, createdAt: p.createdAt }));
+  view.photos = photos.map((p) => ({ id: p.id, kind: p.kind, category: p.category, lineId: null, assetId: null, contractItemId: null, caption: p.caption, url: p.url, createdAt: p.createdAt }));
   if (!sheet) return view;
   view.sheet = {
     status: sheet.status as JobSheetView["sheet"]["status"],
@@ -218,6 +218,9 @@ export async function fieldJobSheetView(admin: Admin, kind: FieldSheetKind, id: 
   };
   view.checklist = ((checklistRead?.data ?? []) as Row[]).map((c) => ({
     id: String(c.id),
+    /* A call out or additional work has no PPM checklist: its checks are the crew's own. */
+    contractItemId: null,
+    photoRequired: false,
     lineId: null,
     assetId: str(c.asset_id),
     label: String(c.label),

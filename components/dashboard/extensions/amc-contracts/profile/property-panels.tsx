@@ -1215,7 +1215,10 @@ export function ScopeDialog({
   title,
   description,
   lead,
+  hidePlanning = false,
 }: {
+  /* From a proposal (1 Dec 2026, the user): no preferred months or days; planning starts after the contract is approved. */
+  hidePlanning?: boolean;
   /** Opened from a proposal's line (24 Nov 2026): its own heading, and the line's equipment above the scope fields. */
   title?: string;
   description?: string;
@@ -1326,6 +1329,7 @@ export function ScopeDialog({
               onChange={(e) => setV((x) => ({ ...x, durationMinutes: e.target.value === "" ? null : Math.max(5, Number(e.target.value)) }))}
             />
           </div>
+          {hidePlanning ? null : (
           <div className="grid gap-1.5 sm:col-span-2">
             <Label>Preferred months</Label>
             <div className="flex flex-wrap gap-1.5">
@@ -1340,10 +1344,13 @@ export function ScopeDialog({
               ))}
             </div>
           </div>
+          )}
+          {hidePlanning ? null : (
           <div className="grid gap-1.5 sm:col-span-2">
             <Label>Preferred days</Label>
             <DayPicker value={v.preferredDays} onChange={(preferredDays) => setV((x) => ({ ...x, preferredDays }))} />
           </div>
+          )}
           <div className="grid gap-1.5 sm:col-span-2">
             <Label htmlFor="scope-excl">Exclusions (optional)</Label>
             <Textarea id="scope-excl" rows={2} value={v.exclusions ?? ""} onChange={(e) => setV((x) => ({ ...x, exclusions: e.target.value }))} maxLength={2000} />

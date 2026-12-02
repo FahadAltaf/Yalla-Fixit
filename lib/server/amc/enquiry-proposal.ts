@@ -12,7 +12,7 @@ import { listScope } from "@/lib/server/amc/client-profile";
 import { ContractError } from "@/lib/server/amc/contracts";
 import { getEnquiry, linkEnquiryProposal } from "@/lib/server/amc/enquiries";
 import { priceSubmission } from "@/lib/server/amc/pricing";
-import { rateCardInForce } from "@/lib/server/amc/rate-card";
+import { proposalRateCard } from "@/lib/server/amc/rate-card";
 import { snapToCardFrequencies } from "@/lib/amc/rate-card";
 import { readAmcSettings } from "@/lib/server/amc/settings";
 import { isFrequencyEditable } from "@/components/dashboard/extensions/amc/amc-constants";
@@ -75,7 +75,7 @@ export async function createProposalFromEnquiry(admin: Admin, enquiryId: string,
     getCustomer(admin, enquiry.customer.id),
     getProperty(admin, enquiry.property.id),
     readAmcSettings(admin),
-    rateCardInForce(admin),
+    proposalRateCard(admin),
     admin
       .from("amc_assessments")
       .select("id, recommended_service_ids, asset_counts, completed_at")

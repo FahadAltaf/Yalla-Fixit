@@ -56,6 +56,17 @@ interface SharingData {
     sentBy: string | null;
     sentAt: string;
   }>;
+  /** The proposal's FSM estimate; null before migration 20261202100000. */
+  fsmEstimate?: {
+    enabled: boolean;
+    portalNumber: string | null;
+    estimateId: string | null;
+    estimateNumber: string | null;
+    estimateVersion: number | null;
+    status: string | null;
+    syncedAt: string | null;
+    error: string | null;
+  } | null;
 }
 
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
@@ -118,7 +129,7 @@ export function ApprovalsAndSendsPanel({ submission }: { submission: AmcSubmissi
       </SectionSkeleton>
     );
   }
-  const { steps, sendLog, migrated } = current.data;
+  const { steps, sendLog, migrated, fsmEstimate } = current.data;
   if (!migrated) {
     return (
       <SectionCard icon={<ShieldCheck />} title="Approvals and sends" bodyClassName="px-5 pb-5">
@@ -190,6 +201,8 @@ export function ApprovalsAndSendsPanel({ submission }: { submission: AmcSubmissi
         )}
       </SectionCard>
 
+      {fsmEstimate && (fsmEstimate.enabled || fsmEstimate.estimateId || fsmEstimate.error) ? <FsmEstimateCard estimate={fsmEstimate} /> : null}
+
       <SectionCard icon={<Send />} title="Sends" description="Every share: channel, recipients, version, who and when." bodyClassName="border-t">
         {sendLog.length === 0 ? (
           <p className="text-muted-foreground px-5 py-4 text-sm">Not shared yet.</p>
@@ -224,6 +237,59 @@ export function ApprovalsAndSendsPanel({ submission }: { submission: AmcSubmissi
         )}
       </SectionCard>
     </div>
+  );
+}
+
+/**
+ * The proposal's Zoho FSM estimate (2 Dec 2026): made when the proposal is
+ * first shared, which gives the proposal its number; a later version shared
+ * is a revision. Its status follows the client's answer.
+ */
+function FsmEstimateCard({ estimate }: { estimate: NonNullable<SharingData["fsmEstimate"]> }) {
+  return (
+    <SectionCard
+      icon={<FileUp />}
+      title="Zoho FSM estimate"
+      description="Made when the proposal is first shared; the proposal takes its number. A later version shared is a revision in FSM."
+      bodyClassName="border-t px-5 py-4"
+    >
+      {estimate.estimateId ? (
+        <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
+          <div>
+            <dt className="text-muted-foreground text-xs">Estimate</dt>
+            <dd className="font-medium">
+              {estimate.estimateNumber ?? estimate.estimateId}
+              {estimate.estimateVersion ? <span className="text-muted-foreground font-normal"> · for V{estimate.estimateVersion}</span> : null}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-muted-foreground text-xs">Status in FSM</dt>
+            <dd className="font-medium">{estimate.status ?? "—"}</dd>
+          </div>
+          {estimate.portalNumber ? (
+            <div>
+              <dt className="text-muted-foreground text-xs">Number before sharing</dt>
+              <dd>{estimate.portalNumber}</dd>
+            </div>
+          ) : null}
+          {estimate.syncedAt ? (
+            <div>
+              <dt className="text-muted-foreground text-xs">Last updated in FSM</dt>
+              <dd>{when(estimate.syncedAt)}</dd>
+            </div>
+          ) : null}
+        </dl>
+      ) : (
+        <p className="text-muted-foreground text-sm">Not in FSM yet: the estimate is made when the proposal is first shared.</p>
+      )}
+      {estimate.error ? (
+        <Alert variant="warning" className="mt-3">
+          <TriangleAlert />
+          <AlertTitle>Zoho FSM refused the last change</AlertTitle>
+          <AlertDescription>{estimate.error}</AlertDescription>
+        </Alert>
+      ) : null}
+    </SectionCard>
   );
 }
 

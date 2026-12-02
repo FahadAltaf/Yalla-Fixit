@@ -68,6 +68,7 @@ import { amcContractsService, type ContractDetail as Detail } from "@/modules/am
 import { SendClientReportDialog } from "./client-report-dialog";
 import { ClientReportViewer } from "./client-report-viewer";
 import { ContractAmendmentsPanel } from "./contract-amendments-panel";
+import { ContractChecklists } from "./ppm-checklist-editor";
 import { PendingAmendmentsNotice } from "./pending-amendments-notice";
 import { FsmClientNotice } from "./fsm-client-notice";
 import { ContractCallOutsPanel } from "./contract-call-outs-panel";
@@ -228,7 +229,8 @@ function endsInLabel(lastDay: string): string {
   return days > 1 ? `Ends in ${days} days` : days === 1 ? "Ends tomorrow" : days === 0 ? "Ends today" : "Ended";
 }
 
-const TABS = ["overview", "coverage", "schedule", "call-outs", "usage", "fsm", "payments", "renewal", "amendments", "documents", "history"] as const;
+/* "checklists" (2 Dec 2026): the contract's own PPM checklists. */
+const TABS = ["overview", "coverage", "schedule", "checklists", "call-outs", "usage", "fsm", "payments", "renewal", "amendments", "documents", "history"] as const;
 type Tab = (typeof TABS)[number];
 /* Hidden for now (10 Nov 2026): Usage (Coverage shows used and left per service) and FSM. Remove from this set to bring a tab back. */
 const HIDDEN_TABS: ReadonlySet<Tab> = new Set<Tab>(["usage", "fsm"]);
@@ -726,6 +728,7 @@ function ContractView({
               <TabCount value={schedule.data?.progress.remaining} />
             )}
           </TabsTrigger>
+          <TabsTrigger value="checklists">Checklists</TabsTrigger>
           <TabsTrigger value="call-outs">Call outs &amp; work</TabsTrigger>
           {!HIDDEN_TABS.has("usage") ? (
             <TabsTrigger value="usage">
@@ -856,6 +859,8 @@ function ContractView({
         )}
 
         {panel("schedule", <ContractSchedulePanel contractId={contract.id} schedule={schedule} />)}
+
+        {panel("checklists", <ContractChecklists contractId={contract.id} />)}
 
         {panel("call-outs", <ContractCallOutsPanel contractId={contract.id} contractOpen={status === "active" || status === "on_hold"} />)}
 

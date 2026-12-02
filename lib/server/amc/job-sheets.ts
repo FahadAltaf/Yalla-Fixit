@@ -21,6 +21,7 @@ import {
 } from "@/lib/amc/job-sheets";
 import { templateText } from "@/lib/amc/message-templates";
 import { PHOTO_EXTENSION, detectImageType, AMC_PHOTO_MAX_BYTES } from "@/lib/amc/photos";
+import { checklistProblems, matchItem, proves, visitChecklist, type ChecklistItem, type ChecklistLine } from "@/lib/amc/ppm-checklist";
 import { addDays, contractYearCounts, firstWorkingDay, PLANNABLE_STATUSES, type VisitStatus } from "@/lib/amc/ppm";
 import { clientEmailHtml, escapeEmailHtml } from "@/lib/email-brand";
 import { recordAmcAudit } from "@/lib/server/amc/audit";
@@ -28,6 +29,7 @@ import { noCategoryColumn } from "@/lib/server/amc/assessment-photos";
 import { ContractError, isMissingTable, recordUsage } from "@/lib/server/amc/contracts";
 import { alertCrew } from "@/lib/server/amc/crew-alerts";
 import { notifyUsers } from "@/lib/server/amc/notifications";
+import { visitChecklistItems } from "@/lib/server/amc/ppm-checklists";
 import { recordSend } from "@/lib/server/amc/proposal-share";
 import { buildServiceReportModel, serviceReportTitle, type ServiceReportFacts } from "@/lib/amc/service-report";
 import { AMC_DOCUMENTS_BUCKET, renderAmcDocumentHtml, renderPdf } from "@/lib/server/amc/signed-archive";
@@ -105,6 +107,17 @@ async function loadSheet(admin: Admin, visitId: string): Promise<Row | null> {
   return data ?? null;
 }
 
+/* The visit's lines as the PPM checklist reads them (2 Dec 2026). */
+const checklistLines = (lines: Row[]): ChecklistLine[] => lines.map((l) => ({ id: String(l.id), serviceId: String(l.service_id ?? ""), serviceLabel: String(l.service_label ?? "") }));
+
+/* Its contract's checklist items for the visit's services (copied from the templates on first use). */
+const itemsForVisit = (admin: Admin, visit: Row, lines: Row[]): Promise<ChecklistItem[]> =>
+  visitChecklistItems(admin, String(visit.contract_id), [...new Set(lines.map((l) => String(l.service_id ?? "")).filter(Boolean))]);
+
+/* A column added by 20261203100000 that is not there yet. */
+const noChecklistColumns = (error: { code?: string; message?: string } | null | undefined) =>
+  error?.code === "42703" || (error?.code === "PGRST204" && /contract_item_id|photo_required/.test(error.message ?? ""));
+
 /** Who reviews and closes job sheets: the named supervisors, else the level 1 approvers. */
 export function jobSheetSupervisors(config: AmcConfig): string[] {
   return config.scheduling.supervisorUserIds.length ? config.scheduling.supervisorUserIds : approversForLevel(config, 1);
@@ -178,8 +191,13 @@ export interface JobSheetView {
     returnCount: number;
   };
   lines: Array<{ id: string; serviceLabel: string; occurrence: number; outcome: LineOutcome | null; outcomeGroup: OutcomeGroup | null; outcomeReason: string | null; retry: boolean }>;
-  checklist: Array<{ id: string; lineId: string | null; assetId: string | null; label: string; category: string | null; result: string; note: string | null }>;
-  photos: Array<{ id: string; kind: string; category: string | null; lineId: string | null; assetId: string | null; caption: string | null; url: string | null; createdAt: string }>;
+  /**
+   * Saved checks first, then the contract's PPM checklist items not
+   * answered yet (result null, id "open:<line>:<item>"). contractItemId:
+   * the contract item a check answers; photoRequired: it needs a photo.
+   */
+  checklist: Array<{ id: string; contractItemId: string | null; lineId: string | null; assetId: string | null; label: string; category: string | null; photoRequired: boolean; result: string | null; note: string | null }>;
+  photos: Array<{ id: string; kind: string; category: string | null; lineId: string | null; assetId: string | null; contractItemId: string | null; caption: string | null; url: string | null; createdAt: string }>;
   assets: Array<{ id: string; label: string; trade: string }>;
 }
 
@@ -204,8 +222,8 @@ export async function jobSheetView(admin: Admin, visitId: string, now = new Date
     }),
   ]);
   if (notSetUp) return emptyView(visit, contract, lines, false, now);
-  /* Then the property's assets, the checklist and the photos, at once. */
-  const [assets, checklistRead, photosRead] = await Promise.all([
+  /* Then the property's assets, the checklist, the photos and the contract's PPM checklist items, at once. */
+  const [assets, checklistRead, photosRead, items] = await Promise.all([
     propertyAssets(admin, str(contract.property_id)),
     sheet
       ? /* Every column: the category (migration 20261117100000) is read once it exists, without failing before. */
@@ -215,9 +233,12 @@ export async function jobSheetView(admin: Admin, visitId: string, now = new Date
       ? /* Every column: the category (migration 20261113100000) is read once it exists, without failing before. */
         admin.from("amc_visit_photos").select("*").eq("job_sheet_id", String(sheet.id)).order("created_at")
       : null,
+    itemsForVisit(admin, visit, lines),
   ]);
+  const clines = checklistLines(lines);
   const view = { ...emptyView(visit, contract, lines, true, now), assets };
-  if (!sheet) return view;
+  /* No sheet yet: the contract's checklist, all open. */
+  if (!sheet) return { ...view, checklist: visitChecklist(clines, items, []).map((c) => ({ ...c, id: `open:${c.lineId}:${c.contractItemId}`, assetId: null })) };
   const checklist = checklistRead?.data;
   const photos = photosRead?.data;
   const photoRows = (photos ?? []) as Row[];
@@ -248,27 +269,45 @@ export async function jobSheetView(admin: Admin, visitId: string, now = new Date
       reviewComment: str(sheet.review_comment),
       returnCount: Number(sheet.return_count ?? 0),
     },
-    checklist: ((checklist ?? []) as Row[]).map((c) => ({
-      id: String(c.id),
-      lineId: str(c.visit_line_id),
-      assetId: str(c.asset_id),
-      label: String(c.label),
-      category: str(c.category),
-      result: String(c.result),
-      note: str(c.note),
-    })),
+    checklist: withOpenItems(clines, items, (checklist ?? []) as Row[]),
     photos: photoRows.map((p) => ({
       id: String(p.id),
       kind: String(p.kind),
       category: str(p.category),
       lineId: str(p.visit_line_id),
       assetId: str(p.asset_id),
+      contractItemId: str(p.contract_item_id),
       caption: str(p.caption),
       url: urls.get(String(p.storage_path)) ?? null,
       createdAt: String(p.created_at),
     })),
     assets: view.assets,
   };
+}
+
+/**
+ * The saved checks (with their ids and assets), then the contract's items
+ * still open. visitChecklist keeps the saved checks first and in order, so
+ * the nth result is the nth saved row.
+ */
+function withOpenItems(lines: ChecklistLine[], items: ChecklistItem[], saved: Row[]): JobSheetView["checklist"] {
+  const merged = visitChecklist(
+    lines,
+    items,
+    saved.map((c) => ({
+      contractItemId: str(c.contract_item_id),
+      lineId: str(c.visit_line_id),
+      label: String(c.label),
+      category: str(c.category),
+      result: String(c.result),
+      note: str(c.note),
+      photoRequired: c.photo_required === true,
+    })),
+  );
+  return merged.map((c, i) => {
+    const row = saved[i];
+    return row ? { ...c, id: String(row.id), assetId: str(row.asset_id) } : { ...c, id: `open:${c.lineId}:${c.contractItemId}`, assetId: null };
+  });
 }
 
 function emptyView(visit: Row, contract: Row, lines: Row[], migrated: boolean, now: Date): JobSheetView {
@@ -360,6 +399,8 @@ export async function saveJobSheet(admin: Admin, visitId: string, input: JobShee
   }
   const sheet = await ensureSheet(admin, visit, actor);
   if (sheet.status !== "draft" && sheet.status !== "returned") throw new ContractError("The job sheet is with the supervisor.", 409);
+  const clines = checklistLines(lines);
+  const items = await itemsForVisit(admin, visit, lines);
   const lineIds = new Set(lines.map((l) => String(l.id)));
   const byLine = new Map(input.lines.filter((l) => lineIds.has(l.lineId)).map((l) => [l.lineId, l]));
   const now = new Date().toISOString();
@@ -387,20 +428,29 @@ export async function saveJobSheet(admin: Admin, visitId: string, input: JobShee
   const { error: checklistDelete } = await admin.from("amc_visit_checklist_items").delete().eq("job_sheet_id", String(sheet.id));
   if (checklistDelete) throw fail(checklistDelete);
   if (input.checklist.length) {
-    const rows = input.checklist.map((c, i) => ({
-      job_sheet_id: String(sheet.id),
-      visit_line_id: c.lineId && lineIds.has(c.lineId) ? c.lineId : null,
-      asset_id: c.assetId ?? null,
-      label: c.label,
-      category: c.category ?? null,
-      result: c.result,
-      note: c.note,
-      sort_order: i,
-    }));
+    const rows = input.checklist.map((c, i) => {
+      const lineId = c.lineId && lineIds.has(c.lineId) ? c.lineId : null;
+      /* The contract item it answers (2 Dec 2026): named by the phone, or found by its line and wording. */
+      const item = matchItem({ contractItemId: c.contractItemId ?? null, lineId, label: c.label }, clines, items);
+      return {
+        job_sheet_id: String(sheet.id),
+        visit_line_id: lineId,
+        asset_id: c.assetId ?? null,
+        label: c.label,
+        category: c.category ?? null,
+        result: c.result,
+        note: c.note,
+        sort_order: i,
+        contract_item_id: item?.id ?? null,
+        photo_required: item?.photoRequired ?? false,
+      };
+    });
+    const without = (keys: string[]) => rows.map((row) => Object.fromEntries(Object.entries(row).filter(([key]) => !keys.includes(key))));
     let { error } = await admin.from("amc_visit_checklist_items").insert(rows);
-    /* Before migration 20261117100000 there is no category column: the checks are kept without it. */
+    /* Before migration 20261203100000 there are no checklist item columns; before 20261117100000 no category: the checks are kept without them. */
+    if (error && noChecklistColumns(error)) ({ error } = await admin.from("amc_visit_checklist_items").insert(without(["contract_item_id", "photo_required"])));
     if (error && (error.code === "42703" || error.code === "PGRST204")) {
-      ({ error } = await admin.from("amc_visit_checklist_items").insert(rows.map((row) => Object.fromEntries(Object.entries(row).filter(([key]) => key !== "category")))));
+      ({ error } = await admin.from("amc_visit_checklist_items").insert(without(["contract_item_id", "photo_required", "category"])));
     }
     if (error) throw fail(error);
   }
@@ -423,7 +473,8 @@ export async function saveJobSheet(admin: Admin, visitId: string, input: JobShee
 
   let reasons: ReviewReason[] = [];
   if (submit) {
-    const { data: photos } = await admin.from("amc_visit_photos").select("kind").eq("job_sheet_id", String(sheet.id));
+    /* Every column: contract_item_id (20261203100000) is read once it exists. */
+    const { data: photos } = await admin.from("amc_visit_photos").select("*").eq("job_sheet_id", String(sheet.id));
     const facts = {
       pendingWorks: input.pendingWorks,
       qualityConcern: input.qualityConcern,
@@ -436,7 +487,16 @@ export async function saveJobSheet(admin: Admin, visitId: string, input: JobShee
       const v = byLine.get(String(l.id));
       return !v?.outcome || v.outcome === "completed" || v.outcome === "partially_completed" || Boolean(v.outcomeGroup);
     });
-    const problems = submitProblems({ ...facts, arrivedAt: input.arrivedAt ?? null, completedAt: input.completedAt ?? null, linesExplained });
+    const problems = [
+      ...submitProblems({ ...facts, arrivedAt: input.arrivedAt ?? null, completedAt: input.completedAt ?? null, linesExplained }),
+      /* The contract's PPM checklist (2 Dec 2026): every item ticked, and a photo where the item asks for one. */
+      ...checklistProblems({
+        lines: clines.map((l) => ({ ...l, outcome: byLine.get(l.id)?.outcome ?? null })),
+        items,
+        checks: input.checklist.map((c) => ({ contractItemId: c.contractItemId ?? null, lineId: c.lineId ?? null, label: c.label, result: c.result })),
+        photos: ((photos ?? []) as Row[]).map((p) => ({ contractItemId: str(p.contract_item_id), lineId: str(p.visit_line_id) })),
+      }),
+    ];
     if (problems.length) throw new ContractError(`Before submitting: ${problems.join("; ")}.`, 400);
     reasons = reviewReasons(facts);
     Object.assign(fields, {
@@ -509,6 +569,8 @@ export async function addVisitPhoto(
     caption?: string | null;
     /** What the photo is, named on the phone (Equipment, Work done, or one the technician typed). */
     category?: string | null;
+    /** The contract checklist item it proves (2 Dec 2026). */
+    checklistItemId?: string | null;
     /** The mobile app names its photos, so a replay after a lost response finds the photo already there. */
     id?: string | null;
   },
@@ -526,6 +588,10 @@ export async function addVisitPhoto(
   if (!EDITABLE_VISIT.includes(visit.status as VisitStatus)) throw new ContractError("This visit's photos are kept as they are.", 409);
   const sheet = await ensureSheet(admin, visit, actor);
   if (sheet.status !== "draft" && sheet.status !== "returned") throw new ContractError("The job sheet is with the supervisor.", 409);
+  if (input.checklistItemId) {
+    const { data: item, error: itemError } = await admin.from("amc_contract_checklist_items").select("id, contract_id").eq("id", input.checklistItemId).maybeSingle<Row>();
+    if (!itemError && (!item || String(item.contract_id) !== String(visit.contract_id))) throw new ContractError("That checklist item is not on this visit's contract.", 400);
+  }
   if (input.bytes.byteLength === 0) throw new ContractError("The file is empty.", 400);
   if (input.bytes.byteLength > AMC_PHOTO_MAX_BYTES) throw new ContractError("A photo can be at most 10 MB.", 400);
   const type = detectImageType(input.bytes);
@@ -551,8 +617,10 @@ export async function addVisitPhoto(
     uploaded_by: actor.id,
   };
   const category = input.category?.trim().slice(0, 60) || null;
-  let { error } = await admin.from("amc_visit_photos").insert(category ? { ...row, category } : row);
-  /* Before migration 20261113100000 there is no category column: the photo still goes in. */
+  const item = input.checklistItemId ? { contract_item_id: input.checklistItemId } : {};
+  let { error } = await admin.from("amc_visit_photos").insert({ ...row, ...item, ...(category ? { category } : {}) });
+  /* Before migration 20261203100000 there is no checklist item column, before 20261113100000 no category: the photo still goes in. */
+  if (input.checklistItemId && noChecklistColumns(error)) ({ error } = await admin.from("amc_visit_photos").insert(category ? { ...row, category } : row));
   if (category && noCategoryColumn(error)) ({ error } = await admin.from("amc_visit_photos").insert(row));
   if (error) {
     await admin.storage.from(AMC_DOCUMENTS_BUCKET).remove([path]);
@@ -685,6 +753,9 @@ export async function closeJobSheet(admin: Admin, visitId: string, comment: stri
   if (sheetError) throw fail(sheetError);
   const { error: visitError } = await admin.from("amc_visits").update({ status, closed_at: now, closed_by: actor.id, updated_at: now }).eq("id", visitId);
   if (visitError) throw fail(visitError);
+  /* Done work as a completed FSM work order, Non Billable (1 Dec 2026); after the answer, never failing the close. */
+  const { queueAmcJobToFsm } = await import("@/lib/server/amc/fsm-work-orders");
+  queueAmcJobToFsm(admin, "ppm", visitId, actor);
   await closeAmcTodos(admin, { entityType: "visit", entityId: visitId, kind: "job_closure_review" }, { status: "done", reason: "Closed" }).catch(() => 0);
 
   /* The remaining trade is planned again on a new visit; the done work is not reopened (BRD 5.11). */
@@ -791,8 +862,9 @@ async function reportFacts(admin: Admin, visitId: string) {
   const sheet = await loadSheet(admin, visitId);
   if (!sheet) throw new ContractError("The visit has no job sheet.", 409);
   const [{ data: checklist }, { data: photos }, { data: all }, { data: ents }, { data: owner }] = await Promise.all([
-    admin.from("amc_visit_checklist_items").select("label, result, note, sort_order").eq("job_sheet_id", String(sheet.id)).order("sort_order"),
-    admin.from("amc_visit_photos").select("kind, caption, storage_path").eq("job_sheet_id", String(sheet.id)).order("created_at"),
+    /* Every column: the checklist item columns (20261203100000) are read once they exist. */
+    admin.from("amc_visit_checklist_items").select("*").eq("job_sheet_id", String(sheet.id)).order("sort_order"),
+    admin.from("amc_visit_photos").select("*").eq("job_sheet_id", String(sheet.id)).order("created_at"),
     admin.from("amc_visits").select("id, status, target_date").eq("contract_id", String(visit.contract_id)).neq("status", "cancelled"),
     admin.from("amc_contract_entitlements").select("service_id, call_out_class, entitlement_type, included_quantity, used_quantity").eq("contract_id", String(visit.contract_id)),
     ownerId ? admin.from("user_profile").select("full_name, email").eq("id", ownerId).maybeSingle<Row>() : Promise.resolve({ data: null }),
@@ -849,11 +921,29 @@ function reportDocumentFacts(f: Awaited<ReturnType<typeof reportFacts>>, photoUr
     }),
     findings: str(s.faults),
     notes: str(s.notes),
-    checklist: f.checklist.map((c) => ({ label: String(c.label), result: String(c.result), note: str(c.note) })),
+    /* The PPM report (2 Dec 2026): each check under its service, with the photos that prove it. */
+    checklist: f.checklist.map((c) => {
+      const check = { contractItemId: str(c.contract_item_id), lineId: str(c.visit_line_id) };
+      const line = f.lines.find((l) => String(l.id) === check.lineId);
+      return {
+        label: String(c.label),
+        result: String(c.result),
+        note: str(c.note),
+        service: line ? String(line.service_label) : null,
+        photos: check.contractItemId
+          ? f.photos
+              .filter((p) => proves({ contractItemId: str(p.contract_item_id), lineId: str(p.visit_line_id) }, check))
+              .map((p) => ({ url: photoUrls.get(String(p.storage_path)) ?? "", caption: str(p.caption) }))
+              .filter((p) => p.url)
+          : [],
+      };
+    }),
     materials: ((s.consumables ?? []) as Row[]).map((c) => `${String(c.quantity)}${str(c.unit) ? ` ${str(c.unit)}` : ""} ${String(c.item)}`),
     pending: ((s.pending_works ?? []) as Row[]).map((p) => `${String(p.description)} (${String(p.reason)})`),
     further: ((s.additional_work ?? []) as Row[]).map((a) => String(a.description)),
+    /* A checklist item's proof shows with its item, not again here. */
     photos: f.photos
+      .filter((p) => !str(p.contract_item_id))
       .map((p) => ({ url: photoUrls.get(String(p.storage_path)) ?? "", label: String(p.kind) === "fault" ? "Fault" : String(p.kind).replace(/^\w/, (c) => c.toUpperCase()), caption: str(p.caption) }))
       .filter((p) => p.url)
       .slice(0, 12),

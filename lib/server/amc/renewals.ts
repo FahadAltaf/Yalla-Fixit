@@ -15,6 +15,7 @@ import {
   type RenewalStage,
 } from "@/lib/amc/renewal-outcomes";
 import { recordAmcAudit } from "@/lib/server/amc/audit";
+import { queueAmcJobBooking } from "@/lib/server/amc/fsm-work-orders";
 import { loadContractRows } from "@/lib/server/amc/business";
 import { setContractStatus } from "@/lib/server/amc/contract-state";
 import { ContractError, isMissingTable } from "@/lib/server/amc/contracts";
@@ -176,6 +177,9 @@ async function setOutcome(admin: Admin, contractId: string, outcome: RenewalOutc
     .update({ renewal_outcome: outcome, renewal_outcome_reason: reason, renewal_outcome_at: now, renewal_outcome_by: actor.id, renewal_activity_at: now })
     .eq("id", contractId);
   if (error) throw new ContractError(error.message, error.code === "23514" ? 400 : 500);
+  /* Renewal or Non-Renewal on its FSM contract slot (1 Dec 2026). */
+  const { queueContractSlotSync } = await import("@/lib/server/amc/fsm-contract-slot");
+  queueContractSlotSync(admin, contractId, actor);
   await recordStatusChange(admin, {
     entityType: "renewal",
     entityId: contractId,
@@ -385,11 +389,14 @@ export async function runRenewalSweep(
 
 /** Visits from a date on are called off (termination, cancellation). */
 export async function cancelVisitsFrom(admin: Admin, contractId: string, from: string, reason: string) {
-  const { error } = await admin
+  const { data, error } = await admin
     .from("amc_visits")
     .update({ status: "cancelled", status_reason: reason, updated_at: new Date().toISOString() })
     .eq("contract_id", contractId)
     .gte("window_start", from)
-    .in("status", ["not_scheduled", "scheduled", "rescheduled", "confirmed", "pending_access"]);
+    .in("status", ["not_scheduled", "scheduled", "rescheduled", "confirmed", "pending_access"])
+    .select("id");
   if (error && !isMissingTable(error)) console.warn("[amc:renewals] visits not cancelled:", error.message);
+  /* Their FSM appointments and work orders are cancelled too (2 Dec 2026). */
+  queueAmcJobBooking(admin, "ppm", ((data ?? []) as Array<{ id: string }>).map((v) => String(v.id)), { id: null, label: null });
 }

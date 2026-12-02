@@ -214,9 +214,10 @@ export const amcFormSchema = z
     /* Started from an enquiry or a site visit: the client and property are edited there, never swapped (not saved). */
     recordsLocked: z.boolean().optional(),
     customerName: z.string().min(1, "Client name is required"),
-    /* FR4.4 / §8.2: prints in the contract header, where it used to
-       fall back to "XXX". Required now. */
-    customerId: z.string().min(1, "Customer ID is required"),
+    /* FR4.4 / §8.2: prints in the contract header. Optional at enquiry and
+       proposal stage, for companies too (1 Dec 2026, the user): blank
+       prints nothing rather than refusing the proposal. */
+    customerId: z.string().trim().max(60).default(""),
     customerPhone: z.string().min(1, "Client phone is required"),
     customerEmail: z.string().email("Invalid email address"),
     /* The first is required; the rest are optional, all or nothing (AMC-099). */

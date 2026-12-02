@@ -613,6 +613,11 @@ export async function performWorkAction(admin: Admin, id: string, action: Additi
       const skipped = await assertFsmQuotation(admin, "additional_work", id, action.fsmQuotationNo ? null : (action.fsmQuotationSkip ?? null));
       if (!(await startedByOffice(admin, id))) throw new ContractError(`${String(row.work_no)} has not been started: start the visit first (crew, time, client and access in place).`, 409);
       await moveTo(admin, row, "completed", { completed_at: action.completedAt ?? now }, actor);
+      /* The work as a completed FSM work order, from its approved quotation (1 Dec 2026). */
+      {
+        const { queueAmcJobToFsm } = await import("@/lib/server/amc/fsm-work-orders");
+        queueAmcJobToFsm(admin, "additional_work", String(row.id), actor);
+      }
       if (skipped) await recordFsmQuotationSkip(admin, "additional_work", id, skipped, actor);
       await followCallOut(admin, str(row.call_out_id), actor);
       return { ok: true as const };

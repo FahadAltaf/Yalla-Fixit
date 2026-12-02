@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { getAmcSettingsDefaults, servicesForProperty } from "@/components/dashboard/extensions/amc/amc-settings";
+import { SUSPENDED_SERVICE_IDS, getAmcSettingsDefaults, servicesForProperty } from "@/components/dashboard/extensions/amc/amc-settings";
 import { PACKAGE_TEMPLATES, suggestedPackages } from "@/lib/amc/package-templates";
 import { packageSchema } from "@/lib/amc/rate-card";
 
@@ -21,7 +21,8 @@ test("every template line is offered on every model the template is for", () => 
   for (const t of PACKAGE_TEMPLATES) {
     for (const model of t.models) {
       const offered = new Set(servicesForProperty({ services: catalogue }, model).map((s) => s.id));
-      for (const l of t.lines) assert.ok(offered.has(l.serviceId), `${t.id}: ${l.serviceId} offered on ${model}`);
+      /* Switched off for now (1 Dec 2026): a package line on one is not offered until it is back. */
+      for (const l of t.lines) if (!SUSPENDED_SERVICE_IDS.has(l.serviceId)) assert.ok(offered.has(l.serviceId), `${t.id}: ${l.serviceId} offered on ${model}`);
     }
   }
 });

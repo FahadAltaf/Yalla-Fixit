@@ -140,7 +140,8 @@ test("payments: escalate by hand and the expected mode; the snooze; the FSM cont
 test("rules now enforced on the server: site visit, minimum term, attempt interval, pending access, call-out crew, validity", () => {
   const approval = read("app/api/amc-submissions/approval/route.ts");
   assert.match(approval, /siteVisitProblem\(admin, existing\.id, submitConfig\)/);
-  assert.match(approval, /checkTerm\(term, submitConfig\.contracts\)/);
+  /* 1 Dec 2026 (the user): any end date; only an end before the start is refused. */
+  assert.match(approval, /dates\.customer\.endDate <= dates\.customer\.startDate/);
   const visits = read("lib/server/amc/visits.ts");
   assert.match(visits, /between attempts: the next one from/);
   assert.match(visits, /\{ status: "pending_access" \}/);

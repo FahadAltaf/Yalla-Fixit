@@ -649,7 +649,6 @@ export function EnquiryDetail({ id }: { id: string }) {
                     <Fact label="Property category">{capitalise(e.property?.propertyCategory ?? e.propertyCategory ?? "") || null}</Fact>
                     <Fact label="Unit type">{unitType(e.property?.unitType ?? null) ?? unitType(e.unitType)}</Fact>
                     <Fact label="Bedrooms">{e.property?.bedrooms == null ? null : e.property.bedrooms === 0 ? "Studio" : String(e.property.bedrooms)}</Fact>
-                    <Fact label="Built-up area">{sqftText(e.property?.builtUpSqft)}</Fact>
                     <Fact label="Area">{e.area}</Fact>
                   </dl>
                 </SectionCard>
@@ -1088,4 +1087,3 @@ const timeOf = (value: string) => toDubaiInput(value).slice(11);
 const capitalise = (v: string) =>
   v ? v.charAt(0).toUpperCase() + v.slice(1) : v;
 
-const sqftText = (n: number | null | undefined) => (n == null ? null : `${Number(n).toLocaleString("en-AE")} sq ft`);

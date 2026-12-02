@@ -813,7 +813,6 @@ export function PropertyDetail({ id }: { id: string }) {
                     <Fact label="Property category">{property.propertyCategory ? <span className="capitalize">{property.propertyCategory}</span> : null}</Fact>
                     <Fact label="Unit type">{unitTypeLabel(property.unitType)}</Fact>
                     <Fact label="Bedrooms">{property.bedrooms === null ? null : property.bedrooms === 0 ? "Studio" : String(property.bedrooms)}</Fact>
-                    <Fact label="Built-up area">{property.sizeSqft ? `${property.sizeSqft.toLocaleString("en-US")} sq ft` : null}</Fact>
                     <Fact label="Floors">{property.floorsCount ? String(property.floorsCount) : null}</Fact>
                     <Fact label="Zones">{property.zones.length ? property.zones.join(", ") : null}</Fact>
                     <Fact label="Occupied by">{property.occupancy ? <span className="capitalize">{property.occupancy}</span> : null}</Fact>

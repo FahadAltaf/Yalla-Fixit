@@ -44,7 +44,7 @@ const STATUS_LABELS: Record<string, string> = { mapped: "Mapped", inactive: "Ina
  * found from a real work order's service lines; nothing is guessed from a
  * name. Approvers edit; everyone with AMC access can see it.
  */
-export function FsmServiceMapping() {
+export function FsmServiceMapping({ embedded = false }: { embedded?: boolean } = {}) {
   useBreadcrumbLabel("fsm-services", "FSM service mapping");
   const [data, setData] = useState<FsmServiceMappingOverview | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -146,12 +146,15 @@ export function FsmServiceMapping() {
 
   return (
     <div className="flex w-full flex-1 flex-col gap-6">
-      <PageHeading
-        eyebrow="Configuration"
-        title="FSM service mapping"
-        info={<ModuleGuide module="fsmMapping" />}
-        description="Which Zoho FSM service each AMC service corresponds to. FSM work is matched to a contract's services through this."
-      />
+      {/* A tab of AMC -> FSM mapping (2 Dec 2026), which has its own heading. */}
+      {embedded ? null : (
+        <PageHeading
+          eyebrow="Configuration"
+          title="FSM service mapping"
+          info={<ModuleGuide module="fsmMapping" />}
+          description="Which Zoho FSM service each AMC service corresponds to. FSM work is matched to a contract's services through this."
+        />
+      )}
       {data && !data.migrated ? (
         <Alert variant="warning">
           <TriangleAlert className="text-warning" />

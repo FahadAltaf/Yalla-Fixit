@@ -7,6 +7,7 @@ import { notifyProposalEvent } from "@/lib/server/amc/notifications";
 import { recordStatusChange } from "@/lib/server/amc/status-history";
 import { readAmcConfig } from "@/lib/server/amc/config";
 import { createContractFromApproval } from "@/lib/server/amc/contract-lifecycle";
+import { queueProposalEstimateStatus } from "@/lib/server/amc/fsm-proposal-estimate";
 
 /**
  * The client's answer given outside the link (BRD 5.6, DEV-371): the
@@ -88,6 +89,8 @@ export async function recordClientDecision(
     /* A change request reads as one in the notice, not as a rejection (27 Nov 2026). */
     facts: { signedByName: input.clientName.trim(), reason: approved ? null : input.answer === "revision_requested" ? `Revision requested: ${note ?? ""}` : note },
   });
+  /* The proposal's FSM estimate approved or rejected with it (2 Dec 2026), after this answer. */
+  queueProposalEstimateStatus(admin, input.id);
   /* Phase 6: the contract record from the client's approval. */
   const contract = approved ? await createContractFromApproval(admin, input.id, actor, await readAmcConfig(admin)) : null;
   /* DEV-505: the failure is shown to whoever recorded the answer, not only logged. */

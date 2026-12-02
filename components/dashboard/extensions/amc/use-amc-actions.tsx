@@ -221,16 +221,28 @@ export function useAmcActions({ onChanged }: { onChanged: () => void | Promise<v
     const label = document === "proposal" ? "proposal" : "contract";
     /* One toast from start to finish: building the link or sending the
        email takes a moment, and a click with no feedback gets repeated. */
-    const toastId = toast.loading(
+    const working =
       deliver === "link"
         ? `Creating the ${label} link…`
         : deliver === "whatsapp"
           ? "Preparing the WhatsApp message…"
-          : `Emailing the ${label} to the client…`,
-    );
+          : `Emailing the ${label} to the client…`;
+    const toastId = toast.loading(working);
     try {
-      // The document's own content, which the list row does not carry.
-      const submission = await withDocument(listRow);
+      /*
+        The proposal's number from Zoho FSM first (2 Dec 2026): on its first
+        share it takes FSM's estimate number, so the PDF and the message
+        carry the number the client keeps. Off, nothing changes.
+      */
+      let renumbered = false;
+      if (document === "proposal") {
+        toast.loading("Getting the proposal number from Zoho FSM…", { id: toastId });
+        renumbered = (await amcSubmissionsService.proposalNumber({ id: listRow.id, deliver })).changed;
+        toast.loading(working, { id: toastId });
+      }
+      /* Renumbered: read again, since the row and the cached copy carry the portal number. */
+      const submission = renumbered ? await amcSubmissionsService.getSubmission(listRow.id) : await withDocument(listRow);
+      if (renumbered) fullCache.current.set(listRow.id, submission);
       /* Email carries the PDF, built with the text it will be sent with. */
       let pdf: { pdf_base64: string; pdf_filename: string } | undefined;
       if (deliver === "email") {
@@ -294,8 +306,9 @@ export function useAmcActions({ onChanged }: { onChanged: () => void | Promise<v
     listRow: AmcSubmission,
     documentType: AmcDocumentType,
     fileFormat: "pdf" | "docx",
+    draft = false,
   ) => {
-    const label = documentType === "proposal" ? "proposal" : "contract";
+    const label = documentType === "proposal" ? "proposal" : draft ? "draft contract" : "contract";
     setDownloadingId(listRow.id);
     const toastId = toast.loading(
       `Preparing the ${label} (${fileFormat === "pdf" ? "PDF" : "Word"})…`,
@@ -308,6 +321,7 @@ export function useAmcActions({ onChanged }: { onChanged: () => void | Promise<v
         documentType,
         await settingsFor(submission, documentType),
         fileFormat,
+        draft ? "DRAFT" : undefined,
       );
       saveAs(blob, filename);
       toast.success(`Downloaded ${filename}`, { id: toastId });
@@ -365,8 +379,8 @@ export function useAmcActions({ onChanged }: { onChanged: () => void | Promise<v
           data={submissionPreviewData(preview.submission, preview.settings)}
           contractAvailable={contractVisible(preview.submission.status)}
           downloading={downloadingId === preview.submission.id}
-          onDownload={(documentType, format) =>
-            void download(preview.submission, documentType, format)
+          onDownload={(documentType, format, draft) =>
+            void download(preview.submission, documentType, format, draft)
           }
         />
       ) : null}
