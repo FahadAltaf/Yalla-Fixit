@@ -45,7 +45,7 @@ import {
   SubmitButton,
   useConfirm,
 } from "@/components/dashboard/shared/kaizen-states";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Alert, AlertAction, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -94,6 +94,7 @@ import {
   EnquiryFormDialog,
   FollowUpDialog,
   SiteVisitDialog,
+  LostReasonDialog,
   StageDialog,
 } from "./enquiry-dialogs";
 import {
@@ -112,6 +113,7 @@ const TABS = ["details", "site-visits", "activity"] as const;
 type OpenDialog =
   | "edit"
   | "stage"
+  | "lost-reason"
   | "follow-up"
   | "site-visit"
   | "link"
@@ -395,7 +397,7 @@ export function EnquiryDetail({ id }: { id: string }) {
         <div className="flex flex-col gap-4">
           {/* What is holding the enquiry up, as a quotation shows what is holding it up. */}
           {e.stage === ENQUIRY_STAGE.lost ? (
-            <Alert variant="danger">
+            <Alert variant="danger" className="has-data-[slot=alert-action]:pr-32">
               <X />
               <AlertTitle>
                 Lost{e.lostReason ? `: ${e.lostReason}` : ""}
@@ -403,6 +405,14 @@ export function EnquiryDetail({ id }: { id: string }) {
               <AlertDescription>
                 {e.lostNotes || "No further notes were given."}
               </AlertDescription>
+              {canEdit ? (
+                <AlertAction>
+                  <Button size="sm" variant="outline" onClick={() => setDialog("lost-reason")}>
+                    <SquarePen />
+                    Edit reason
+                  </Button>
+                </AlertAction>
+              ) : null}
             </Alert>
           ) : null}
           {needsVisit && !closed ? (
@@ -937,6 +947,13 @@ export function EnquiryDetail({ id }: { id: string }) {
               toast.success("Enquiry saved");
               reload();
             }}
+          />
+          <LostReasonDialog
+            open={dialog === "lost-reason"}
+            onOpenChange={(open) => !open && setDialog(null)}
+            meta={m}
+            enquiry={e}
+            onSave={async (input) => after("Lost reason changed", await enquiriesService.editLostReason(e.id, input))}
           />
           <StageDialog
             open={dialog === "stage"}

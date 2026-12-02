@@ -26,6 +26,7 @@ import { ensurePpmSchedule } from "@/lib/server/amc/ppm";
 import { gateOpen } from "@/lib/amc/payments";
 import { notifyContractEvent, notifyUsers } from "@/lib/server/amc/notifications";
 import { recordStatusChange } from "@/lib/server/amc/status-history";
+import { followProposalStage } from "@/lib/server/amc/enquiries";
 import { closeAmcTodos, openAmcTodo } from "@/lib/server/amc/todos";
 import { contractShareTexts, recordSend } from "@/lib/server/amc/proposal-share";
 import { linkTokenExpiry, mintLinkToken } from "@/lib/server/link-token";
@@ -477,6 +478,8 @@ export async function recordSignedScan(
     .update({ status: "signed", signed_by_name: input.signedByName.trim(), signed_at: signedAt, updated_at: nowIso })
     .eq("id", String(c.submission_id))
     .in("status", ["proposal_approved", "contract_sent"]);
+  /* The enquiry is Won with it (2 Dec 2026). */
+  await followProposalStage(admin, String(c.submission_id), actor);
   await recordAmcAudit(admin, {
     entityType: "contract",
     entityId: contractId,

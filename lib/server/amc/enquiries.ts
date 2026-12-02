@@ -9,6 +9,9 @@ import {
   checkStageChange,
   dubaiDayBounds,
   enquiryRequiredErrors,
+  enquiryStageFollowing,
+  lostReasonFrom,
+  stageFromProposal,
   followUpState,
   idleCutoff,
   idleState,
@@ -16,6 +19,7 @@ import {
   stageAfterSiteVisitBooked,
   type CreateEnquiryInput,
   type FollowUpInput,
+  type LostReasonEditInput,
   type IdleState,
   type BookSiteVisitInput,
   type SiteVisitInput,
@@ -44,7 +48,8 @@ import { checkLeadTime } from "@/lib/server/amc/lead-time";
 import { alertCrew, whenLabel } from "@/lib/server/amc/crew-alerts";
 import { notifyUsers } from "@/lib/server/amc/notifications";
 import { amcPeople, type AmcPerson } from "@/lib/server/amc/people";
-import { recordStatusChange } from "@/lib/server/amc/status-history";
+import { STATUS_CHANGED_EVENT, recordStatusChange } from "@/lib/server/amc/status-history";
+import { readAmcConfig } from "@/lib/server/amc/config";
 
 /**
  * The AMC enquiry pipeline (BRD 5.1, 5.2; DEV-347, 358, 359, 362). Rules
@@ -263,7 +268,19 @@ export async function listEnquiries(
     if (isMissingTable(error)) return { enquiries: [], total: 0, migrated: false };
     throw fail(error);
   }
-  return { enquiries: ((data ?? []) as unknown as Row[]).map((r) => mapEnquiry(r, config, now)), total: count ?? 0, migrated: true };
+  const rows = (data ?? []) as unknown as Row[];
+  /* Each enquiry at the stage its proposal stands for (2 Dec 2026): ones that missed a step catch up as they are listed. */
+  const moved = await followProposalStages(
+    admin,
+    config,
+    rows.map((r) => ({ id: String(r.id), stage: String(r.stage), submission_id: str(r.submission_id) })),
+  );
+  for (const r of rows) {
+    const m = moved.get(String(r.id));
+    if (!m) continue;
+    Object.assign(r, { stage: m.stage, stage_changed_at: m.at, last_activity_at: m.at }, m.lostReason ? { lost_reason: m.lostReason, lost_notes: m.lostNotes } : {});
+  }
+  return { enquiries: rows.map((r) => mapEnquiry(r, config, now)), total: count ?? 0, migrated: true };
 }
 
 export async function getEnquiry(admin: Admin, id: string, config: Pick<AmcConfig, "enquiries" | "proposals">, now = new Date()): Promise<EnquiryRecord> {
@@ -631,6 +648,47 @@ export async function changeStage(
   return { enquiry: await getEnquiry(admin, id, config), warning: check.warning };
 }
 
+/**
+ * The lost reason and notes of an enquiry that is Lost, corrected (2 Dec
+ * 2026, the user). The stage stays Lost; the reason must be one from AMC
+ * configuration. Kept in the stage history as "Lost, reason changed".
+ */
+export async function editLostReason(
+  admin: Admin,
+  id: string,
+  input: LostReasonEditInput,
+  actor: Actor,
+  config: AmcConfig,
+): Promise<{ enquiry: EnquiryRecord; warning: string | null }> {
+  const current = await getEnquiry(admin, id, config);
+  if (current.stage !== ENQUIRY_STAGE.lost) throw new ContractError("Only a lost enquiry has a lost reason. Use Change stage.", 409);
+  if (!config.enquiries.lostReasons.includes(input.lostReason)) throw new ContractError("Choose a lost reason from AMC configuration.", 400);
+  const notes = blank(input.lostNotes);
+  if (input.lostReason === current.lostReason && (notes ?? null) === (current.lostNotes ?? null)) {
+    return { enquiry: current, warning: null };
+  }
+  const now = new Date().toISOString();
+  const { data, error } = await admin
+    .from("amc_enquiries")
+    .update({ lost_reason: input.lostReason, lost_notes: notes, last_activity_at: now, updated_at: now })
+    .eq("id", id)
+    .eq("stage", ENQUIRY_STAGE.lost)
+    .select("id");
+  if (error) throw fail(error);
+  if (!data?.length) throw new ContractError("Someone else changed this enquiry's stage. Reload to see it.", 409);
+  /* In the stage history beside the move to Lost (recordStatusChange keeps only real moves). */
+  await recordAmcAudit(admin, {
+    entityType: "enquiry",
+    entityId: id,
+    eventType: STATUS_CHANGED_EVENT,
+    actorId: actor.id,
+    actorLabel: actor.label,
+    justification: `Lost reason changed: ${current.lostReason ?? "none"} → ${input.lostReason}${notes && notes !== current.lostNotes ? ` (${notes})` : ""}`,
+    payload: { from: ENQUIRY_STAGE.lost, to: ENQUIRY_STAGE.lost, lostReasonFrom: current.lostReason, lostReasonTo: input.lostReason },
+  });
+  return { enquiry: await getEnquiry(admin, id, config), warning: null };
+}
+
 export async function addFollowUp(
   admin: Admin,
   id: string,
@@ -871,6 +929,126 @@ export async function linkEnquiryProposal(admin: Admin, enquiryId: string, submi
     }
   } catch (e) {
     console.error("[amc:enquiries] proposal not linked to the enquiry:", e instanceof Error ? e.message : e);
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* The enquiry following its proposal (2 Dec 2026)                     */
+/* ------------------------------------------------------------------ */
+
+/* What the proposal did, for the stage history. */
+function proposalStep(status: string, askedForChanges: boolean, revised: boolean): string {
+  switch (status) {
+    case "signed":
+      return "contract signed by the client";
+    case "contract_sent":
+      return "contract sent to the client to sign";
+    case "proposal_approved":
+      return "approved by the client";
+    case "proposal_rejected":
+      return askedForChanges ? "client asked for changes" : "declined by the client";
+    case "proposal_sent":
+      return revised ? "revised proposal sent to the client" : "sent to the client";
+    default:
+      return revised ? "being revised" : "being prepared";
+  }
+}
+
+/* Used when the client's words name none of the configured lost reasons (a Lost enquiry must have one). */
+const CLIENT_DECLINED = "Client declined";
+
+/**
+ * Moves each enquiry to the stage its proposal stands for (stageFromProposal
+ * in lib/amc/enquiries.ts): forward only, Lost when the client declined,
+ * never out of Won, Lost or On Hold. Run after each proposal step and when
+ * enquiries are read, so one that missed a step (or predates this) catches
+ * up. Returns the enquiries moved, with their new stage. Never throws: the
+ * proposal step has already been saved.
+ */
+export async function followProposalStages(
+  admin: Admin,
+  config: Pick<AmcConfig, "enquiries">,
+  rows: Array<{ id: string; stage: string; submission_id: string | null }>,
+  actor: Actor | null = null,
+): Promise<Map<string, { stage: string; at: string; lostReason: string | null; lostNotes: string | null }>> {
+  const moved = new Map<string, { stage: string; at: string; lostReason: string | null; lostNotes: string | null }>();
+  try {
+    const open = rows.filter((r) => !IDLE_EXEMPT_STAGES.includes(r.stage));
+    if (!open.length) return moved;
+    const linked = open.map((r) => r.submission_id).filter((id): id is string => Boolean(id));
+    const filter = [`enquiry_id.in.(${open.map((r) => r.id).join(",")})`, ...(linked.length ? [`id.in.(${linked.join(",")})`] : [])].join(",");
+    /* "*" so the client's answer comes when its column exists (20261007150000). */
+    const { data, error } = await admin.from("amc_submissions").select("*").or(filter);
+    if (error) return moved;
+    const proposals = ((data ?? []) as Row[]).filter((p) => p.status !== "cancelled");
+    for (const r of open) {
+      const mine = proposals.filter((p) => String(p.id) === r.submission_id || String(p.enquiry_id ?? "") === r.id);
+      /* The proposal the enquiry links, else its newest. */
+      const p = mine.find((x) => String(x.id) === r.submission_id) ?? [...mine].sort((a, b) => String(b.created_at ?? "").localeCompare(String(a.created_at ?? "")))[0];
+      if (!p) continue;
+      const facts = {
+        status: String(p.status ?? ""),
+        currentVersion: Number(p.current_version ?? 1) || 1,
+        clientAnswer: str(p.client_answer),
+        rejectedReason: str(p.client_rejected_reason),
+      };
+      const target = enquiryStageFollowing(config.enquiries.stages, r.stage, stageFromProposal(facts));
+      if (!target) continue;
+      const askedForChanges = facts.clientAnswer === "revision_requested" || /^revision requested/i.test(facts.rejectedReason ?? "");
+      const number = str(p.proposal_number) ?? "The proposal";
+      const lost = target === ENQUIRY_STAGE.lost;
+      const lostReason = lost ? (lostReasonFrom(config.enquiries.lostReasons, facts.rejectedReason) ?? CLIENT_DECLINED) : null;
+      const lostNotes = lost ? `Client declined ${number}${facts.rejectedReason ? `: ${facts.rejectedReason}` : "."}`.slice(0, 2000) : null;
+      const now = new Date().toISOString();
+      const { data: touched, error: moveError } = await admin
+        .from("amc_enquiries")
+        .update({
+          stage: target,
+          stage_changed_at: now,
+          ...(lost ? { lost_reason: lostReason, lost_notes: lostNotes } : {}),
+          ...(r.submission_id ? {} : { submission_id: String(p.id) }),
+          last_activity_at: now,
+          idle_flagged_at: null,
+          idle_escalated_at: null,
+          updated_at: now,
+        })
+        .eq("id", r.id)
+        /* Only from the stage read here: a person moving it meanwhile wins. */
+        .eq("stage", r.stage)
+        .select("id");
+      if (moveError || !touched?.length) continue;
+      await recordStatusChange(admin, {
+        entityType: "enquiry",
+        entityId: r.id,
+        from: r.stage,
+        to: target,
+        reason: `${number}: ${proposalStep(facts.status, askedForChanges, facts.currentVersion > 1)}`,
+        actor: actor ?? { id: null, label: null },
+        origin: "system",
+        details: { submissionId: String(p.id), proposalStatus: facts.status },
+      });
+      moved.set(r.id, { stage: target, at: now, lostReason, lostNotes });
+    }
+  } catch (e) {
+    console.error("[amc:enquiries] stage not moved with the proposal:", e instanceof Error ? e.message : e);
+  }
+  return moved;
+}
+
+/** The enquiries of one proposal moved to match it (after a proposal step). Never throws. */
+export async function followProposalStage(admin: Admin, submissionId: string, actor: Actor | null = null): Promise<void> {
+  try {
+    const { data: p } = await admin.from("amc_submissions").select("id, enquiry_id").eq("id", submissionId).maybeSingle<Row>();
+    const enquiryId = str(p?.enquiry_id);
+    const { data } = await admin
+      .from("amc_enquiries")
+      .select("id, stage, submission_id")
+      .or([`submission_id.eq.${submissionId}`, ...(enquiryId ? [`id.eq.${enquiryId}`] : [])].join(","));
+    const rows = ((data ?? []) as Row[]).map((r) => ({ id: String(r.id), stage: String(r.stage), submission_id: str(r.submission_id) }));
+    if (!rows.length) return;
+    await followProposalStages(admin, await readAmcConfig(admin), rows, actor);
+  } catch (e) {
+    console.error("[amc:enquiries] stage not moved with the proposal:", e instanceof Error ? e.message : e);
   }
 }
 

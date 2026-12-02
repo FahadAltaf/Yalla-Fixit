@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 
 import { canRevise, reviseSchema } from "@/lib/amc/proposal-rules";
 import { contractErrorResponse } from "@/lib/server/amc/contract-access";
+import { followProposalStage } from "@/lib/server/amc/enquiries";
 import { requireProposalViewer } from "@/lib/server/amc/proposal-access";
 import { listProposalVersions, reviseProposal } from "@/lib/server/amc/proposal-versions";
 
@@ -41,7 +42,10 @@ export async function POST(req: NextRequest) {
     );
   }
   try {
-    return NextResponse.json(await reviseProposal(gate.admin, parsed.data, gate.actor), { status: 201 });
+    const revised = await reviseProposal(gate.admin, parsed.data, gate.actor);
+    /* A revision after the client's answer: the enquiry is Under Negotiation (2 Dec 2026). */
+    await followProposalStage(gate.admin, parsed.data.id, gate.actor);
+    return NextResponse.json(revised, { status: 201 });
   } catch (error) {
     return contractErrorResponse(error, "Could not revise the proposal");
   }

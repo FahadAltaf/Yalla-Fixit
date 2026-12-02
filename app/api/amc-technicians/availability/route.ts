@@ -6,9 +6,10 @@ import { SITE_VISIT_MINUTES, availableInspectors } from "@/lib/server/amc/visits
 /**
  * GET /api/amc-technicians/availability?start=<ISO>&minutes=<n>&ignore=<assessmentId>&current=<userId>
  *
- * Who can inspect a site visit at that time and is free then (13-16 Nov
- * 2026): technicians (AMC work, live jobs, leave) and the rest of the team
- * (their other site visits), in one request when someone presses Find
+ * Who can inspect a site visit at that time (13-16 Nov 2026), each marked
+ * with what they are already booked on then (DEV-490, 2 Dec 2026):
+ * technicians (AMC work, live jobs, leave) and the rest of the team (their
+ * other site visits), in one request when someone presses Find
  * available inspectors. `current` also says what the inspector already
  * chosen is booked on, if anything. Every AMC user may ask: it names
  * bookings, as the visit board already does.

@@ -9,7 +9,11 @@ import { DEFAULT_ORG_TIMEZONE, addDaysToDateString, zonedDateString, zonedMinute
  *
  * Every AMC PPM visit, call out and additional work that has a crew and a
  * time is shown on the Scheduling board as an entry tagged AMC: its type,
- * contract, client and reference, on its technicians' rows. The AMC record is
+ * contract, client and reference, on its technicians' rows. A site visit
+ * too (2 Dec 2026, the user: "add site visits to the board"), on its
+ * inspector's row for the hour it takes, when the inspector is a technician
+ * (the board has a row per technician; an office inspector has none). A
+ * site visit is never sent to FSM: no work order, no appointment. The AMC record is
  * the source of truth; this writes, moves and removes the board entry to
  * match it after each change in AMC.
  *
@@ -19,13 +23,19 @@ import { DEFAULT_ORG_TIMEZONE, addDaysToDateString, zonedDateString, zonedMinute
  * queued from here after every change.
  *
  * Before migration 20261125100000 the columns are missing: nothing is written
- * and the board is as before. A past day with no version on the board is left
+ * and the board is as before. Before 20261204100000 the board refuses a
+ * site visit entry (amc_kind check): site visits are left off, nothing else. A past day with no version on the board is left
  * alone (the board never creates the past).
  */
 
 type Admin = SupabaseClient;
 type Row = Record<string, unknown>;
-export type AmcEntryKind = "ppm" | "call_out" | "additional_work";
+export type AmcEntryKind = "ppm" | "call_out" | "additional_work" | "site_visit";
+
+/* As SITE_VISIT_MINUTES in lib/server/amc/visits.ts: a site visit is booked as a time and taken to last an hour. */
+const SITE_VISIT_BOARD_MINUTES = 60;
+/* Set when the board refuses a site visit entry (20261204100000 not applied): not tried again in this process. */
+let siteVisitsRefused = false;
 
 const str = (v: unknown): string | null => (typeof v === "string" && v.trim() ? v.trim() : null);
 const one = (v: unknown): Row | null => (Array.isArray(v) ? ((v[0] as Row) ?? null) : ((v as Row) ?? null));
@@ -38,6 +48,8 @@ const LIVE: Record<AmcEntryKind, (status: string) => boolean> = {
   ppm: (s) => !["cancelled", "not_scheduled"].includes(s),
   call_out: (s) => s !== "cancelled",
   additional_work: (s) => ["scheduled", "completed", "invoiced", "paid"].includes(s),
+  /* Booked (draft) or done on the phone (completed); a deleted draft is gone. */
+  site_visit: (s) => s === "draft" || s === "completed",
 };
 
 interface Job {
@@ -54,6 +66,32 @@ interface Job {
 }
 
 async function loadJob(admin: Admin, kind: AmcEntryKind, id: string): Promise<Job | null> {
+  if (kind === "site_visit") {
+    const { data } = await admin
+      .from("amc_assessments")
+      .select("id, assessment_number, status, scheduled_at, assessor_id, customer:snagging_clients(name), property:snagging_properties(unit_label)")
+      .eq("id", id)
+      .maybeSingle<Row>();
+    if (!data) return null;
+    const start = str(data.scheduled_at);
+    const assessor = str(data.assessor_id);
+    /* The inspector's technician row; none for an office inspector, who then has nothing on the board. */
+    const { data: tech } = assessor
+      ? await admin.from("technician_reference").select("fsm_resource_id").eq("user_profile_id", assessor).eq("is_active", true).limit(1).maybeSingle<Row>()
+      : { data: null };
+    return {
+      start: start ?? "",
+      end: start ? new Date(Date.parse(start) + SITE_VISIT_BOARD_MINUTES * 60_000).toISOString() : "",
+      technicianIds: tech?.fsm_resource_id ? [String(tech.fsm_resource_id)] : [],
+      status: String(data.status ?? ""),
+      contractId: null,
+      ref: str(data.assessment_number) ?? "Site visit",
+      visitType: "Site visit",
+      client: str(one(data.customer)?.name),
+      address: str(one(data.property)?.unit_label),
+      detail: null,
+    };
+  }
   if (kind === "ppm") {
     const { data } = await admin
       .from("amc_visits")
@@ -148,7 +186,12 @@ export async function syncAmcScheduleEntry(admin: Admin, kind: AmcEntryKind, id:
     technicians' FSM app when scheduled). Only a change is sent, so the board
     re-saving the jobs of a day it opens sends nothing new.
   */
-  queueAmcJobBooking(admin, kind, [id], { id: actorId, label: null });
+  /* A site visit is portal-only: nothing goes to FSM. */
+  if (kind === "site_visit") {
+    if (siteVisitsRefused) return;
+  } else {
+    queueAmcJobBooking(admin, kind, [id], { id: actorId, label: null });
+  }
   try {
     const [job, existing] = await Promise.all([loadJob(admin, kind, id), currentEntries(admin, kind, id)]);
     if (!existing.ready) return; /* not migrated */
@@ -216,6 +259,11 @@ export async function syncAmcScheduleEntry(admin: Admin, kind: AmcEntryKind, id:
       if (error) throw error;
     } else {
       const { data: made, error } = await admin.from("schedule_entries").insert({ ...row, created_by: actorId }).select("id").single<Row>();
+      if (error && kind === "site_visit" && error.code === "23514") {
+        siteVisitsRefused = true;
+        console.warn("[amc:schedule-link] site visits are not on the Scheduling board until migration 20261204100000 is applied.");
+        return;
+      }
       if (error) throw error;
       entryId = String(made.id);
     }
@@ -242,10 +290,13 @@ export async function mirrorAmcDay(admin: Admin, date: string, versionId: string
     const start = zonedTimeToUtc(date, "00:00:00", DEFAULT_ORG_TIMEZONE).toISOString();
     const end = zonedTimeToUtc(addDaysToDateString(date, 1), "00:00:00", DEFAULT_ORG_TIMEZONE).toISOString();
     const inDay = (table: string) => admin.from(table).select("id").gte("scheduled_start", start).lt("scheduled_start", end).not("technician_ids", "is", null);
-    const [visits, calls, works, onBoard] = await Promise.all([
+    const [visits, calls, works, siteVisits, onBoard] = await Promise.all([
       inDay("amc_visits"),
       inDay("amc_call_outs"),
       inDay("amc_additional_works"),
+      siteVisitsRefused
+        ? null
+        : admin.from("amc_assessments").select("id").gte("scheduled_at", start).lt("scheduled_at", end).not("assessor_id", "is", null).in("status", ["draft", "completed"]),
       admin.from("schedule_entries").select("amc_kind, amc_record_id").eq("schedule_version_id", versionId).not("amc_kind", "is", null),
     ]);
     if (onBoard.error) return; /* not migrated */
@@ -254,6 +305,7 @@ export async function mirrorAmcDay(admin: Admin, date: string, versionId: string
     for (const r of (visits.data ?? []) as Row[]) add("ppm", r.id);
     for (const r of (calls.data ?? []) as Row[]) add("call_out", r.id);
     for (const r of (works.data ?? []) as Row[]) add("additional_work", r.id);
+    for (const r of (siteVisits?.error ? [] : (siteVisits?.data ?? [])) as Row[]) add("site_visit", r.id);
     for (const r of (onBoard.data ?? []) as Row[]) add(r.amc_kind as AmcEntryKind, r.amc_record_id);
     for (const j of jobs.values()) await syncAmcScheduleEntry(admin, j.kind, j.id, actorId);
   } catch (e) {

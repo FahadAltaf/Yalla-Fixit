@@ -521,11 +521,14 @@ interface BusyBlock {
   kind: "amc" | "job" | "leave";
   title: string;
   visitId?: string;
+  /** A site visit the technician inspects (2 Dec 2026): `visitId` is the site visit. */
+  siteVisit?: boolean;
 }
 
 /**
- * Everything that occupies technicians on a day: their AMC visits, the
- * jobs on the current scheduling board (read only), and their leave.
+ * Everything that occupies technicians on a day: their AMC visits, call
+ * outs, additional work and site visits they inspect, the jobs on the
+ * current scheduling board (read only), and their leave.
  */
 async function busyOn(admin: Admin, date: string, technicianIds: string[] | null, options: { skipAmc?: boolean } = {}): Promise<BusyBlock[]> {
   const { start, end } = dayBounds(date);
@@ -562,6 +565,45 @@ async function busyOn(admin: Admin, date: string, technicianIds: string[] | null
     .lt("scheduled_start", end)
     .gt("scheduled_end", start);
   if (technicianIds?.length) works = works.overlaps("technician_ids", technicianIds);
+  /*
+    Site visits a technician inspects (2 Dec 2026, with site visits on the
+    board): booked to their login, so matched through technician_reference.
+    Before the site visit columns exist the read fails and adds nothing.
+  */
+  const sites = (async (): Promise<BusyBlock[]> => {
+    if (options.skipAmc) return [];
+    const { data, error } = await admin
+      .from("amc_assessments")
+      .select("id, assessment_number, scheduled_at, assessor_id, customer:snagging_clients(name)")
+      .eq("status", "draft")
+      .not("assessor_id", "is", null)
+      .gte("scheduled_at", new Date(Date.parse(start) - SITE_VISIT_MINUTES * 60_000).toISOString())
+      .lt("scheduled_at", end);
+    if (error || !data?.length) return [];
+    const rows = data as unknown as Row[];
+    const { data: techs } = await admin
+      .from("technician_reference")
+      .select("fsm_resource_id, user_profile_id")
+      .in("user_profile_id", [...new Set(rows.map((a) => String(a.assessor_id)))]);
+    const techOf = new Map(((techs ?? []) as Row[]).map((t) => [String(t.user_profile_id), String(t.fsm_resource_id)]));
+    return rows.flatMap((a) => {
+      const t = techOf.get(String(a.assessor_id));
+      if (!t || (technicianIds?.length && !technicianIds.includes(t))) return [];
+      const at = Date.parse(String(a.scheduled_at));
+      const who = str(one(a.customer)?.name);
+      return [
+        {
+          technicianId: t,
+          start: new Date(at).toISOString(),
+          end: new Date(at + SITE_VISIT_MINUTES * 60_000).toISOString(),
+          kind: "amc" as const,
+          title: `Site visit ${String(a.assessment_number ?? "")}${who ? `: ${who}` : ""}`,
+          visitId: String(a.id),
+          siteVisit: true,
+        },
+      ];
+    });
+  })();
   let leave = admin.from("leave_records").select("technician_fsm_id, leave_type, start_at, end_at").eq("status", "active").lt("start_at", end).gt("end_at", start);
   if (technicianIds?.length) leave = leave.in("technician_fsm_id", technicianIds);
   /* The live board's current version for the day, then its entries (read only). */
@@ -576,7 +618,8 @@ async function busyOn(admin: Admin, date: string, technicianIds: string[] | null
       .not("start_at", "is", null);
     return (entries ?? []) as unknown as Row[];
   })();
-  const [visitsRead, callsRead, worksRead, entries, leavesRead] = await Promise.all([options.skipAmc ? null : amc, options.skipAmc ? null : calls, options.skipAmc ? null : works, jobs, leave]);
+  const [visitsRead, callsRead, worksRead, entries, leavesRead, siteBlocks] = await Promise.all([options.skipAmc ? null : amc, options.skipAmc ? null : calls, options.skipAmc ? null : works, jobs, leave, sites]);
+  blocks.push(...siteBlocks);
   const visits = visitsRead?.data;
   if (visitsRead?.error) throw fail(visitsRead.error);
   for (const v of (visits ?? []) as unknown as Row[]) {
@@ -656,20 +699,26 @@ function busyFor(blocks: BusyBlock[], technicianId: string, slot: { start: strin
 export const SITE_VISIT_MINUTES = 60;
 
 export interface AvailableInspectors {
-  /** Technicians free then; `login: "none"` gets a login when picked. */
-  technicians: Array<{ fsmId: string; name: string; email: string | null; userId: string | null; login: "none" | "ready" }>;
-  /** Other active portal users free then. */
-  staff: Array<{ id: string; name: string; email: string | null }>;
-  /** How many were left out as booked then. */
+  /**
+   * Technicians who can inspect; `login: "none"` gets a login when picked.
+   * DEV-490 (2 Dec 2026, as the crew picker): one already booked then is
+   * listed with `booked` (what on) and can still be picked; one on leave is
+   * listed with `onLeave` and can't be.
+   */
+  technicians: Array<{ fsmId: string; name: string; email: string | null; userId: string | null; login: "none" | "ready"; booked: string[]; onLeave: boolean }>;
+  /** Other active portal users who can inspect, `booked` as above. */
+  staff: Array<{ id: string; name: string; email: string | null; booked: string[] }>;
+  /** How many of them are already booked (or on leave) then. */
   busy: number;
   /** What the person asked about (`currentUserId`) is booked on then; empty when free. */
   currentBusy: string[];
 }
 
 /**
- * The people who could inspect a site visit at `startIso` for `minutes`, and
- * are free then: technicians (their AMC work, live jobs and leave) and the
- * rest of the team (their other open site visits). Everything is read at
+ * The people who could inspect a site visit at `startIso` for `minutes`:
+ * technicians (marked with their AMC work, live jobs and leave then) and the
+ * rest of the team (marked with their other open site visits). Nobody is
+ * left out for being booked (DEV-490, 2 Dec 2026). Everything is read at
  * once in one round of queries, for everybody, then filtered in memory:
  * the Find button waits on one request, not one per person (16 Nov 2026).
  */
@@ -700,10 +749,14 @@ export async function availableInspectors(
   if (usersRead.error) throw fail(usersRead.error);
 
   const busyTech = new Map<string, string[]>();
+  const onLeave = new Set<string>();
   for (const b of blocks) {
+    /* A site visit is counted below, against the inspector's login, where the visit being edited is skipped. */
+    if (b.siteVisit) continue;
     const s = Date.parse(b.start);
     const e = Date.parse(b.end);
     if (!overlaps(s, e)) continue;
+    if (b.kind === "leave") onLeave.add(b.technicianId);
     const list = busyTech.get(b.technicianId) ?? [];
     list.push(b.kind === "leave" ? b.title : `${b.title} (${fmt(s)}–${fmt(e)})`);
     busyTech.set(b.technicianId, list);
@@ -745,11 +798,9 @@ export async function availableInspectors(
       if (!can.mobile && !can.siteVisits) continue;
     }
     const userId = activeUser(linked) ? linked : null;
-    if (busyTech.has(fsmId) || (userId && busyUser.has(userId))) {
-      busy += 1;
-      continue;
-    }
-    technicians.push({ fsmId, name: str(t.display_name) ?? "Technician", email: str(t.email), userId, login: userId ? "ready" : "none" });
+    const booked = [...(busyTech.get(fsmId) ?? []), ...(userId ? (busyUser.get(userId) ?? []) : [])];
+    if (booked.length) busy += 1;
+    technicians.push({ fsmId, name: str(t.display_name) ?? "Technician", email: str(t.email), userId, login: userId ? "ready" : "none", booked, onLeave: onLeave.has(fsmId) });
   }
   const staff: AvailableInspectors["staff"] = [];
   for (const u of users.values()) {
@@ -758,11 +809,9 @@ export async function availableInspectors(
     /* 23 Nov 2026: office staff need AMC Site visits (or Visits), or the mobile app, to inspect. */
     const can = canOf(u as never);
     if (!can.siteVisits && !can.mobile) continue;
-    if (busyUser.has(id)) {
-      busy += 1;
-      continue;
-    }
-    staff.push({ id, name: str(u.full_name) ?? str(u.email) ?? "User", email: str(u.email) });
+    const booked = busyUser.get(id) ?? [];
+    if (booked.length) busy += 1;
+    staff.push({ id, name: str(u.full_name) ?? str(u.email) ?? "User", email: str(u.email), booked });
   }
 
   const current = options.currentUserId ?? null;

@@ -19,6 +19,7 @@ import { resolveLink, type LinkRow } from "@/lib/server/amc/link-resolution";
 import { clientSignedOnLink, createContractFromApproval } from "@/lib/server/amc/contract-lifecycle";
 import { syncProposalEstimateStatus } from "@/lib/server/amc/fsm-proposal-estimate";
 import { readAmcConfig } from "@/lib/server/amc/config";
+import { followProposalStage } from "@/lib/server/amc/enquiries";
 import { todayInDubai } from "@/lib/amc/contracts";
 
 /**
@@ -355,6 +356,8 @@ export async function POST(
     */
     const submissionId = row.id;
     after(async () => {
+      /* The enquiry follows the client's answer (2 Dec 2026): Under Negotiation, Awaiting Decision, Won or Lost. */
+      await followProposalStage(admin, submissionId, { id: null, label: body.name });
       /* The proposal's FSM estimate approved or rejected with it (2 Dec 2026); never failing the answer. */
       if (body.action !== "sign") await syncProposalEstimateStatus(admin, submissionId).catch(() => undefined);
       /* Phase 6: the contract exists from the client's approval; a signature on the link is recorded on it. */

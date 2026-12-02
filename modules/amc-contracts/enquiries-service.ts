@@ -1,4 +1,4 @@
-import type { CreateEnquiryInput, FollowUpInput, SiteVisitInput, StageChangeInput, UpdateEnquiryInput } from "@/lib/amc/enquiries";
+import type { CreateEnquiryInput, FollowUpInput, LostReasonEditInput, SiteVisitInput, StageChangeInput, UpdateEnquiryInput } from "@/lib/amc/enquiries";
 import type { EnquiryRecord, FollowUpRecord, SiteVisitSummary } from "@/lib/server/amc/enquiries";
 import type { StatusHistoryItem } from "@/lib/server/amc/status-history";
 import { amcRequest } from "@/lib/amc/http-cache";
@@ -72,6 +72,10 @@ export const enquiriesService = {
   },
   changeStage(id: string, input: StageChangeInput) {
     return request<StageResult>(`/api/amc-enquiries/${id}/stage`, { method: "POST", body: JSON.stringify(input) });
+  },
+  /** The reason on an enquiry already Lost, corrected. */
+  editLostReason(id: string, input: LostReasonEditInput) {
+    return request<StageResult>(`/api/amc-enquiries/${id}/stage`, { method: "PUT", body: JSON.stringify(input) });
   },
   addFollowUp(id: string, input: FollowUpInput) {
     return request<StageResult>(`/api/amc-enquiries/${id}/follow-ups`, { method: "POST", body: JSON.stringify(input) });

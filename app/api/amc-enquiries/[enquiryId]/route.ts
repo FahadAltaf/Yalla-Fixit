@@ -4,7 +4,7 @@ import { updateEnquirySchema } from "@/lib/amc/enquiries";
 import { UUID } from "@/lib/server/amc/business-schemas";
 import { readAmcConfig } from "@/lib/server/amc/config";
 import { contractErrorResponse } from "@/lib/server/amc/contract-access";
-import { getEnquiry, listFollowUps, listSiteVisits, updateEnquiry } from "@/lib/server/amc/enquiries";
+import { followProposalStages, getEnquiry, listFollowUps, listSiteVisits, updateEnquiry } from "@/lib/server/amc/enquiries";
 import { requireEnquiryAccess } from "@/lib/server/amc/enquiry-access";
 import { listStatusHistory } from "@/lib/server/amc/status-history";
 import { ActionType } from "@/types/types";
@@ -18,9 +18,16 @@ export async function GET(_req: NextRequest, ctx: { params: Promise<{ enquiryId:
   const { enquiryId } = await ctx.params;
   if (!UUID.test(enquiryId)) return notFound();
   try {
-    /* The follow-ups, visits and history need only the id: read with the enquiry, not after it. */
+    /*
+      At the stage its proposal stands for first (2 Dec 2026), so the stage and
+      its history below include a step it missed. Then the follow-ups, visits
+      and history, which need only the id, are read with the enquiry.
+    */
+    const config = await readAmcConfig(gate.admin);
+    const { data: row } = await gate.admin.from("amc_enquiries").select("id, stage, submission_id").eq("id", enquiryId).maybeSingle<{ id: string; stage: string; submission_id: string | null }>();
+    if (row) await followProposalStages(gate.admin, config, [row]);
     const [enquiry, followUps, siteVisits, history] = await Promise.all([
-      readAmcConfig(gate.admin).then((config) => getEnquiry(gate.admin, enquiryId, config)),
+      getEnquiry(gate.admin, enquiryId, config),
       listFollowUps(gate.admin, enquiryId),
       listSiteVisits(gate.admin, enquiryId),
       listStatusHistory(gate.admin, "enquiry", enquiryId),
