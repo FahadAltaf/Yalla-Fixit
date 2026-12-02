@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Check, CircleAlert, KeyRound, Search, UserRound } from "lucide-react";
+import { CalendarClock, Check, CircleAlert, KeyRound, Search, UserRound } from "lucide-react";
+import { toast } from "sonner";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 
 import { SubmitButton } from "@/components/dashboard/shared/kaizen-states";
@@ -31,14 +32,16 @@ const whenLabel = (iso: string) => formatDubaiShort(iso).replace(/ (\d{2}:\d{2})
 /**
  * Who inspects a site visit (13-16 Nov 2026), found as a visit's crew is:
  * pick the date and time, press Find available inspectors, and pick from
- * the people free then (technicians first, then the rest of the team).
- * Nothing is read when the dialog opens; the button makes one request,
- * which lists only those free (AMC work, live jobs, leave, other site
- * visits). A technician with no login gets one first (their FSM email, the
+ * the people who can inspect then (technicians first, then the rest of the
+ * team). Nothing is read when the dialog opens; the button makes one
+ * request. DEV-490 (2 Dec 2026, as the crew picker): someone already booked
+ * then (AMC work, live jobs, other site visits) is listed, marked with what
+ * they are on, and can still be picked; someone on leave is listed but
+ * can't be. A technician with no login gets one first (their FSM email, the
  * Inspector role), with the email and password to hand over.
  *
- * `onReadyChange` says whether the chosen inspector has been checked free at
- * the time shown; a booking screen holds its save until it is. Shown as
+ * `onReadyChange` says whether the chosen inspector has been checked at the
+ * time shown and is not on leave then; a booking screen holds its save until it is. Shown as
  * "Inspector"; the record still calls it the assessor.
  */
 export function AssessorPicker({
@@ -72,14 +75,22 @@ export function AssessorPicker({
   const [names, setNames] = useState<Record<string, string>>({});
 
   const fresh = found && scheduledAt && found.at === scheduledAt ? found.result : null;
-  const freeIds = useMemo(
-    () => new Set([...(fresh?.staff.map((p) => p.id) ?? []), ...(fresh?.technicians.map((t) => t.userId).filter((id): id is string => Boolean(id)) ?? [])]),
-    [fresh],
-  );
-  const chosenFree = Boolean(value && fresh && freeIds.has(value));
+  /* Everyone listed who can be given the visit (not on leave), with what each is already booked on then. */
+  const bookedOf = useMemo(() => {
+    const map = new Map<string, string[]>();
+    for (const p of fresh?.staff ?? []) map.set(p.id, p.booked);
+    for (const t of fresh?.technicians ?? []) if (t.userId && !t.onLeave) map.set(t.userId, t.booked);
+    return map;
+  }, [fresh]);
+  const chosenPickable = Boolean(value && fresh && bookedOf.has(value));
+  const chosenBooked = value && chosenPickable ? (bookedOf.get(value) ?? []) : [];
   useEffect(() => {
-    onReadyChange?.(chosenFree);
-  }, [chosenFree, onReadyChange]);
+    onReadyChange?.(chosenPickable);
+  }, [chosenPickable, onReadyChange]);
+
+  const warnBooked = (name: string, booked: string[]) => {
+    if (booked.length) toast.warning(`${name} is already booked then`, { description: `${booked.join(" · ")}. Check their other booking before you save.` });
+  };
 
   const find = async () => {
     if (!scheduledAt) return;
@@ -97,9 +108,11 @@ export function AssessorPicker({
   };
 
   const pickTechnician = async (t: AvailableInspectors["technicians"][number]) => {
+    if (t.onLeave) return;
     if (t.userId) {
       const id = t.userId;
       setNames((n) => ({ ...n, [id]: t.name }));
+      warnBooked(t.name, t.booked);
       return onChange(id, t.name);
     }
     setCreating(t.fsmId);
@@ -112,6 +125,7 @@ export function AssessorPicker({
         f ? { ...f, result: { ...f.result, technicians: f.result.technicians.map((x) => (x.fsmId === t.fsmId ? { ...x, userId, login: "ready" as const } : x)) } } : f,
       );
       setNames((n) => ({ ...n, [userId]: t.name }));
+      warnBooked(t.name, t.booked);
       onChange(userId, t.name);
     } finally {
       setCreating(null);
@@ -120,9 +134,18 @@ export function AssessorPicker({
 
   const q = filter.trim().toLowerCase();
   const match = (name: string, email: string | null) => !q || name.toLowerCase().includes(q) || (email ?? "").toLowerCase().includes(q);
-  const techRows = fresh?.technicians.filter((t) => match(t.name, t.email)) ?? [];
-  const staffRows = fresh?.staff.filter((p) => match(p.name, p.email)) ?? [];
+  /* Free first, then already booked, then on leave; the server's name order within each. */
+  const rank = (booked: string[], leave = false) => (leave ? 2 : booked.length ? 1 : 0);
+  const techRows = (fresh?.technicians.filter((t) => match(t.name, t.email)) ?? [])
+    .map((t, i) => ({ t, i }))
+    .sort((a, b) => rank(a.t.booked, a.t.onLeave) - rank(b.t.booked, b.t.onLeave) || a.i - b.i)
+    .map(({ t }) => t);
+  const staffRows = (fresh?.staff.filter((p) => match(p.name, p.email)) ?? [])
+    .map((p, i) => ({ p, i }))
+    .sort((a, b) => rank(a.p.booked) - rank(b.p.booked) || a.i - b.i)
+    .map(({ p }) => p);
   const total = (fresh?.technicians.length ?? 0) + (fresh?.staff.length ?? 0);
+  const freeCount = total - (fresh?.busy ?? 0);
 
   const chosenName = value
     ? (names[value] ?? people.find((p) => p.id === value)?.name ?? fresh?.technicians.find((t) => t.userId === value)?.name ?? "The inspector chosen")
@@ -131,23 +154,27 @@ export function AssessorPicker({
     <span className="text-muted-foreground">Pick the date and time first</span>
   ) : !fresh ? (
     <span className="text-muted-foreground">{found ? "The time changed: find again to check" : "Not checked for this time yet"}</span>
-  ) : chosenFree ? (
+  ) : chosenPickable && chosenBooked.length ? (
+    <span className="text-warning">Already booked then: {chosenBooked.join(" · ")}</span>
+  ) : chosenPickable ? (
     <span className="text-success inline-flex items-center gap-1">
       <Check className="size-3.5" aria-hidden />
       Free on {whenLabel(scheduledAt)}
     </span>
+  ) : fresh.technicians.some((t) => t.userId === value && t.onLeave) ? (
+    <span className="text-danger">On leave on {whenLabel(scheduledAt)}: pick someone else</span>
   ) : fresh.currentBusy.length ? (
     <span className="text-danger">Busy then: {fresh.currentBusy.join(" · ")}</span>
   ) : (
     <span className="text-danger">Not free on {whenLabel(scheduledAt)}: pick someone below</span>
   );
 
-  const row = (key: string, selected: boolean, onPick: () => void, title: React.ReactNode, sub: React.ReactNode, working = false) => (
+  const row = (key: string, selected: boolean, onPick: () => void, title: React.ReactNode, sub: React.ReactNode, working = false, blocked = false) => (
     <li key={key}>
       <button
         type="button"
         onClick={onPick}
-        disabled={disabled || creating !== null}
+        disabled={disabled || blocked || creating !== null}
         aria-pressed={selected}
         className={cn(
           "flex w-full items-center gap-3 px-3 py-2.5 text-left text-sm transition-colors disabled:cursor-not-allowed disabled:opacity-60",
@@ -181,7 +208,7 @@ export function AssessorPicker({
           aria-hidden
           className={cn(
             "flex size-9 shrink-0 items-center justify-center rounded-md border [&_svg]:size-4",
-            chosenFree ? "border-brand/30 bg-brand-50 text-brand" : "bg-muted/50 text-muted-foreground",
+            chosenPickable ? "border-brand/30 bg-brand-50 text-brand" : "bg-muted/50 text-muted-foreground",
           )}
         >
           <UserRound />
@@ -199,7 +226,7 @@ export function AssessorPicker({
               ? `Checking who is free on ${whenLabel(scheduledAt)}…`
               : "Checking…"
             : fresh && scheduledAt
-              ? `${total} free on ${whenLabel(scheduledAt)}${fresh.busy ? ` · ${fresh.busy} booked then, not shown` : ""}`
+              ? `${freeCount} free on ${whenLabel(scheduledAt)}${fresh.busy ? ` · ${fresh.busy} already booked or on leave, marked below` : ""}`
               : "Find who is free at this date and time, then pick one."}
         </p>
         <SubmitButton
@@ -239,14 +266,14 @@ export function AssessorPicker({
       ) : fresh && scheduledAt ? (
         total === 0 ? (
           <p className="text-muted-foreground rounded-lg border border-dashed px-3 py-4 text-center text-sm">
-            Nobody is free on {whenLabel(scheduledAt)}. Try another time.
+            Nobody can inspect on {whenLabel(scheduledAt)}. Try another time.
           </p>
         ) : (
           <div className="grid gap-2">
             {total > FILTER_FROM ? (
               <div className="relative">
                 <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2" aria-hidden />
-                <Input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Search by name or email" className="ps-9" aria-label="Search the free inspectors" />
+                <Input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Search by name or email" className="ps-9" aria-label="Search the inspectors" />
               </div>
             ) : null}
             <div className="max-h-72 overflow-y-auto overscroll-contain rounded-lg border">
@@ -261,15 +288,32 @@ export function AssessorPicker({
                         () => void pickTechnician(t),
                         <>
                           <span className="font-medium">{t.name}</span>
-                          {t.login === "none" ? (
+                          {t.onLeave ? (
+                            <Badge variant="outline" className="border-danger/40 text-danger font-normal">
+                              On leave
+                            </Badge>
+                          ) : t.booked.length ? (
+                            <Badge variant="outline" className="border-warning/40 text-warning font-normal" title={t.booked.join("\n")}>
+                              <CalendarClock className="size-3" />
+                              Already booked
+                            </Badge>
+                          ) : null}
+                          {t.login === "none" && !t.onLeave ? (
                             <Badge variant="outline" className="border-warning/40 text-warning font-normal" title="Picking them creates a mobile login">
                               <KeyRound className="size-3" />
                               No login
                             </Badge>
                           ) : null}
                         </>,
-                        t.login === "none" ? "A login is made when you pick them" : (t.email ?? "Technician"),
+                        t.onLeave
+                          ? "On leave then: can't be given the visit"
+                          : t.booked.length
+                            ? t.booked.join(" · ")
+                            : t.login === "none"
+                              ? "A login is made when you pick them"
+                              : (t.email ?? "Technician"),
                         creating === t.fsmId,
+                        t.onLeave,
                       ),
                     )}
                   </ul>
@@ -287,17 +331,26 @@ export function AssessorPicker({
                         value === p.id,
                         () => {
                           setNames((n) => ({ ...n, [p.id]: p.name }));
+                          warnBooked(p.name, p.booked);
                           onChange(p.id, p.name);
                         },
-                        <span className="font-medium">{p.name}</span>,
-                        p.email ?? "Staff",
+                        <>
+                          <span className="font-medium">{p.name}</span>
+                          {p.booked.length ? (
+                            <Badge variant="outline" className="border-warning/40 text-warning font-normal" title={p.booked.join("\n")}>
+                              <CalendarClock className="size-3" />
+                              Already booked
+                            </Badge>
+                          ) : null}
+                        </>,
+                        p.booked.length ? p.booked.join(" · ") : (p.email ?? "Staff"),
                       ),
                     )}
                   </ul>
                 </>
               ) : null}
               {!techRows.length && !staffRows.length ? (
-                <p className="text-muted-foreground px-3 py-4 text-center text-sm">Nobody free matches “{filter}”.</p>
+                <p className="text-muted-foreground px-3 py-4 text-center text-sm">Nobody matches “{filter}”.</p>
               ) : null}
             </div>
           </div>

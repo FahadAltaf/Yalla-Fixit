@@ -6,6 +6,7 @@ import { readAmcConfig } from "@/lib/server/amc/config";
 import { contractErrorResponse } from "@/lib/server/amc/contract-access";
 import { scheduleSiteVisit } from "@/lib/server/amc/enquiries";
 import { requireEnquiryAccess } from "@/lib/server/amc/enquiry-access";
+import { syncAmcScheduleEntry } from "@/lib/server/amc/schedule-link";
 import { ActionType } from "@/types/types";
 
 /**
@@ -20,9 +21,10 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ enquiryId:
   const parsed = siteVisitSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Invalid request" }, { status: 400 });
   try {
-    return NextResponse.json(await scheduleSiteVisit(gate.admin, enquiryId, parsed.data, gate.actor, await readAmcConfig(gate.admin)), {
-      status: 201,
-    });
+    const booked = await scheduleSiteVisit(gate.admin, enquiryId, parsed.data, gate.actor, await readAmcConfig(gate.admin));
+    /* On the inspector's row of the Scheduling board (2 Dec 2026). */
+    await syncAmcScheduleEntry(gate.admin, "site_visit", booked.assessmentId, gate.actor.id);
+    return NextResponse.json(booked, { status: 201 });
   } catch (error) {
     return contractErrorResponse(error, "Could not book the site visit");
   }

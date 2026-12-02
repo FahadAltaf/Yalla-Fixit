@@ -5,6 +5,7 @@ import { recordAmcAudit } from "@/lib/server/amc/audit";
 import { notifyProposalEvent } from "@/lib/server/amc/notifications";
 import { readAmcSettings } from "@/lib/server/amc/settings";
 import { readAmcConfig } from "@/lib/server/amc/config";
+import { followProposalStage } from "@/lib/server/amc/enquiries";
 import { proposalValidUntil } from "@/lib/amc/proposal-rules";
 import { contractShareTexts, proposalShareTexts, recordSend, whatsappMessages } from "@/lib/server/amc/proposal-share";
 import { contractSent } from "@/lib/server/amc/contract-lifecycle";
@@ -475,6 +476,8 @@ export async function POST(req: NextRequest) {
 
   /* The FSM estimate marked sent, after this answer (2 Dec 2026). */
   if (document === "proposal") queueProposalEstimateStatus(admin, id);
+  /* The enquiry follows (2 Dec 2026): Proposal Submitted, or Awaiting Decision once the contract is out to sign. */
+  await followProposalStage(admin, id, { id: profile.id, label: actorLabel });
 
   /* Recorded for the owner when someone else sent it (only the owner can
      today, so this writes nothing yet). No client link in it. */

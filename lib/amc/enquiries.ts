@@ -13,6 +13,10 @@ import type { AmcConfig } from "./config";
  *   * Won, Lost and On Hold stop the idle clock;
  *   * leaving Won or Lost (reopening) needs a reason;
  *   * Site Visit Scheduled is set when a site visit is booked;
+ *   * from then on the enquiry follows its proposal (2 Dec 2026,
+ *     stageFromProposal): Proposal Preparation, Proposal Submitted, Under
+ *     Negotiation, Awaiting Decision, then Won when the contract is signed
+ *     or Lost when the client declines;
  *   * Proposal Preparation and later need a completed site visit for the
  *     categories configuration names (flag by default, or block).
  * Configuration refuses a stage list without Won and Lost; renaming any
@@ -26,6 +30,9 @@ export const ENQUIRY_STAGE = {
   detailsCaptured: "Details Captured",
   siteVisitScheduled: "Site Visit Scheduled",
   proposalPreparation: "Proposal Preparation",
+  proposalSubmitted: "Proposal Submitted",
+  underNegotiation: "Under Negotiation",
+  awaitingDecision: "Awaiting Decision",
   won: "Won",
   lost: "Lost",
   onHold: "On Hold",
@@ -244,6 +251,15 @@ export function enquiryFieldErrors(issues: readonly { path: readonly PropertyKey
 }
 export type UpdateEnquiryInput = z.infer<typeof updateEnquirySchema>;
 export type StageChangeInput = z.infer<typeof stageChangeSchema>;
+
+/** The reason on an enquiry already Lost, corrected (2 Dec 2026: an automatic Lost may read "Client declined"). */
+export const lostReasonEditSchema = z
+  .object({
+    lostReason: z.string().trim().min(1, "Choose why the enquiry was lost.").max(80),
+    lostNotes: optionalText(1000),
+  })
+  .strict();
+export type LostReasonEditInput = z.infer<typeof lostReasonEditSchema>;
 export type FollowUpInput = z.infer<typeof followUpSchema>;
 export type SiteVisitInput = z.infer<typeof siteVisitSchema>;
 export type BookSiteVisitInput = z.infer<typeof bookSiteVisitSchema>;
@@ -343,6 +359,75 @@ export function stageAfterSiteVisitBooked(config: { enquiries: { stages: readonl
   const target = ENQUIRY_STAGE.siteVisitScheduled;
   if (!config.enquiries.stages.includes(target) || IDLE_EXEMPT_STAGES.includes(current)) return null;
   return stageAtOrAfter(config, current, target) ? null : target;
+}
+
+/* ------------------------------------------------------------------ */
+/* The enquiry following its proposal (2 Dec 2026)                     */
+/* ------------------------------------------------------------------ */
+
+/** What the stage reads from the enquiry's proposal (amc_submissions). */
+export interface ProposalFacts {
+  status: string;
+  /** 1 for the first proposal; a revision after the client's answer is 2 or more. */
+  currentVersion: number;
+  /** The client's answer: approved, rejected or revision_requested (null before one). */
+  clientAnswer: string | null;
+  /** Their words when they declined or asked for changes. */
+  rejectedReason: string | null;
+}
+
+/**
+ * The stage the proposal stands for (the user, 2 Dec 2026: "enquiry stages
+ * should change according to their step, like creating proposal, won, lost"):
+ *   being written or approved inside       Proposal Preparation (a revision: Under Negotiation)
+ *   sent to the client                     Proposal Submitted (a revision: Awaiting Decision)
+ *   client asked for changes               Under Negotiation
+ *   client approved, contract out to sign  Awaiting Decision
+ *   contract signed                        Won
+ *   client declined                        Lost
+ * Null when it says nothing (cancelled, or a status not listed).
+ */
+export function stageFromProposal(p: ProposalFacts): string | null {
+  const revised = p.currentVersion > 1;
+  const askedForChanges = p.clientAnswer === "revision_requested" || /^revision requested/i.test(p.rejectedReason ?? "");
+  switch (p.status) {
+    case "signed":
+      return ENQUIRY_STAGE.won;
+    case "proposal_approved":
+    case "contract_sent":
+      return ENQUIRY_STAGE.awaitingDecision;
+    case "proposal_rejected":
+      return askedForChanges ? ENQUIRY_STAGE.underNegotiation : ENQUIRY_STAGE.lost;
+    case "proposal_sent":
+      return revised ? ENQUIRY_STAGE.awaitingDecision : ENQUIRY_STAGE.proposalSubmitted;
+    case "draft":
+    case "awaiting_approval":
+    case "approved":
+    case "sent_back":
+      return revised ? ENQUIRY_STAGE.underNegotiation : ENQUIRY_STAGE.proposalPreparation;
+    default:
+      return null;
+  }
+}
+
+/**
+ * Where the enquiry goes when its proposal stands for `target`, or null to
+ * leave it. Only forward along the configured order (a revision does not
+ * send a negotiated enquiry back to Proposal Preparation); Lost from any
+ * open stage; never out of Won, Lost or On Hold, which people decide; never
+ * to a stage configuration no longer has.
+ */
+export function enquiryStageFollowing(stages: readonly string[], current: string, target: string | null): string | null {
+  if (!target || target === current || !stages.includes(target) || IDLE_EXEMPT_STAGES.includes(current)) return null;
+  if (target === ENQUIRY_STAGE.lost) return target;
+  const at = stages.indexOf(current);
+  return at < 0 || stages.indexOf(target) > at ? target : null;
+}
+
+/** The configured lost reason the client's words name ("the price is too high" -> Price), or null. */
+export function lostReasonFrom(reasons: readonly string[], words: string | null): string | null {
+  const text = (words ?? "").toLowerCase();
+  return (text && reasons.find((r) => r.trim() && text.includes(r.trim().toLowerCase()))) || null;
 }
 
 /* ------------------------------------------------------------------ */

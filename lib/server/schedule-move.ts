@@ -205,6 +205,8 @@ async function moveAmcWork(
 ) {
   const admin = gate.admin;
   const actor = { id: gate.userId, label: gate.label };
+  /* A site visit's inspector and time are checked on its page (who is free, leave): moved there, not from the board. */
+  if (kind === "site_visit") throw new ContractError("A site visit is moved from its page in AMC (Edit the visit). The board follows.", 409);
   const config = await readAmcConfig(admin);
 
   if (kind === "ppm") {

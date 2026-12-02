@@ -376,6 +376,86 @@ type StageProps = {
   onSave: (input: { stage: string; reason?: string | null; lostReason?: string | null; lostNotes?: string | null }) => Promise<void>;
 };
 
+/* ------------------------------------------------------------------ */
+/* Lost reason (2 Dec 2026)                                            */
+/* ------------------------------------------------------------------ */
+
+/**
+ * The reason on an enquiry already Lost, corrected: an enquiry the client
+ * declined on the link is Lost as "Client declined" when their words name
+ * no configured reason.
+ */
+export function LostReasonDialog({
+  open,
+  onOpenChange,
+  meta,
+  enquiry,
+  onSave,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  meta: EnquiryMeta;
+  enquiry: EnquiryRecord;
+  onSave: (input: { lostReason: string; lostNotes: string | null }) => Promise<void>;
+}) {
+  return (
+    <WorkDialog open={open} onOpenChange={onOpenChange} className="sm:max-w-md">
+      {(work) => <LostReasonForm meta={meta} enquiry={enquiry} onSave={onSave} work={work} onCancel={() => onOpenChange(false)} />}
+    </WorkDialog>
+  );
+}
+
+function LostReasonForm({
+  meta,
+  enquiry,
+  onSave,
+  work,
+  onCancel,
+}: {
+  meta: EnquiryMeta;
+  enquiry: EnquiryRecord;
+  onSave: (input: { lostReason: string; lostNotes: string | null }) => Promise<void>;
+  work: Work;
+  onCancel: () => void;
+}) {
+  /* The current reason when it is still in the list; "Client declined" (or one removed since) is not, so a real one is chosen. */
+  const [lostReason, setLostReason] = useState<string | null>(enquiry.lostReason && meta.lostReasons.includes(enquiry.lostReason) ? enquiry.lostReason : null);
+  const [lostNotes, setLostNotes] = useState(enquiry.lostNotes ?? "");
+  const changed = lostReason !== enquiry.lostReason || (lostNotes.trim() || null) !== (enquiry.lostNotes ?? null);
+  return (
+    <>
+      <DialogHeader>
+        <DialogTitle>Edit the lost reason</DialogTitle>
+        <DialogDescription>
+          {enquiry.enquiryNumber} stays Lost{enquiry.lostReason ? ` (now: ${enquiry.lostReason})` : ""}; the change is recorded in its history.
+        </DialogDescription>
+      </DialogHeader>
+      <div className="grid gap-4 py-2">
+        <Field label="Why was it lost?">
+          <SimpleSelect label="Lost reason" value={lostReason} options={meta.lostReasons.map((r) => [r, r])} onChange={setLostReason} />
+        </Field>
+        <Field label="Notes (optional)" htmlFor="lost-reason-notes">
+          <Textarea id="lost-reason-notes" rows={3} value={lostNotes} onChange={(e) => setLostNotes(e.target.value)} maxLength={1000} />
+        </Field>
+      </div>
+      <DialogFooter>
+        <Button variant="outline" onClick={onCancel} disabled={work.working}>
+          Cancel
+        </Button>
+        <SubmitButton
+          disabled={!lostReason || !changed}
+          pending={work.working}
+          pendingLabel="Saving…"
+          icon={<Save className="size-4" />}
+          onClick={() => void work.run(() => onSave({ lostReason: lostReason!, lostNotes: lostNotes.trim() || null }), "Could not change the lost reason.")}
+        >
+          Save reason
+        </SubmitButton>
+      </DialogFooter>
+    </>
+  );
+}
+
 export function StageDialog({ open, onOpenChange, ...props }: StageProps & { open: boolean; onOpenChange: (open: boolean) => void }) {
   return (
     <WorkDialog open={open} onOpenChange={onOpenChange} className="sm:max-w-md">

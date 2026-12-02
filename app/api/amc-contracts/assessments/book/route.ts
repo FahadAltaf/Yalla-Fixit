@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { bookSiteVisitSchema } from "@/lib/amc/enquiries";
 import { contractErrorResponse, requireContractAccess } from "@/lib/server/amc/contract-access";
 import { bookSiteVisit, listAmcPeople } from "@/lib/server/amc/enquiries";
+import { syncAmcScheduleEntry } from "@/lib/server/amc/schedule-link";
 
 /**
  * A site visit booked from a client or property page (as Book site visit on
@@ -20,7 +21,10 @@ export async function POST(req: NextRequest) {
   const parsed = bookSiteVisitSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Invalid request" }, { status: 400 });
   try {
-    return NextResponse.json(await bookSiteVisit(gate.admin, parsed.data, { id: gate.userId, label: gate.label }), { status: 201 });
+    const booked = await bookSiteVisit(gate.admin, parsed.data, { id: gate.userId, label: gate.label });
+    /* On the inspector's row of the Scheduling board (2 Dec 2026). */
+    await syncAmcScheduleEntry(gate.admin, "site_visit", booked.assessmentId, gate.userId);
+    return NextResponse.json(booked, { status: 201 });
   } catch (error) {
     return contractErrorResponse(error, "Could not book the site visit");
   }

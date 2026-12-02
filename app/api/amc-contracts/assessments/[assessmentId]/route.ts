@@ -6,6 +6,7 @@ import { deleteDraftAssessment, getAssessment, updateAssessment } from "@/lib/se
 import { UUID, updateAssessmentSchema } from "@/lib/server/amc/business-schemas";
 import { notifyApproverReady, siteVisitPropertyView, siteVisitApprovers } from "@/lib/server/amc/site-visit-approval";
 import { readAmcSettings } from "@/lib/server/amc/settings";
+import { syncAmcScheduleEntry } from "@/lib/server/amc/schedule-link";
 import { siteVisitChecklist } from "@/lib/amc/site-visit-checklist";
 
 /** One assessment: read, edit while a draft, delete a draft. Completed assessments are history. */
@@ -60,6 +61,10 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ assessmen
   if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Invalid request" }, { status: 400 });
   try {
     const assessment = await updateAssessment(gate.admin, { userId: gate.userId, canApprove: gate.canApprove || gate.actor.ops.edit }, assessmentId, parsed.data);
+    /* A new time or inspector moves it on the Scheduling board (2 Dec 2026). */
+    if (parsed.data.scheduledAt !== undefined || parsed.data.assessorId !== undefined) {
+      await syncAmcScheduleEntry(gate.admin, "site_visit", assessmentId, gate.userId);
+    }
     /* A new approver on a visit already completed is told it is waiting for them. */
     if (parsed.data.approverId && assessment.status === "completed" && assessment.approverId === parsed.data.approverId) {
       await notifyApproverReady(gate.admin, assessment).catch(() => undefined);
@@ -77,6 +82,8 @@ export async function DELETE(_req: NextRequest, ctx: { params: Promise<{ assessm
   if (!UUID.test(assessmentId)) return NextResponse.json({ error: "Assessment not found." }, { status: 404 });
   try {
     await deleteDraftAssessment(gate.admin, { userId: gate.userId, canApprove: gate.canApprove || gate.actor.ops.edit }, assessmentId, { id: gate.userId, label: gate.label });
+    /* Off the Scheduling board with it. */
+    await syncAmcScheduleEntry(gate.admin, "site_visit", assessmentId, gate.userId);
     return NextResponse.json({ ok: true });
   } catch (error) {
     return contractErrorResponse(error, "Could not delete the draft");
