@@ -227,8 +227,7 @@ export function RaiseAdditionalWorkDialog({
     try {
       const result = await additionalWorksService.suggestForContract(targetId, trade, date, time, minutes);
       setSuggestion({ key: slotKey, data: result });
-      setCrew(result.suggested.technicianIds);
-      setCrewReason("");
+      /* Nobody is picked for the person: the search only marks who is suggested and who is blocked (2 Dec 2026, the user). */
       if (!result.fits.some((f) => f.blockers.length === 0)) toast.warning("Nobody can be picked at that time: everyone is on leave or cannot take this work.");
     } catch (e) {
       toast.error(errorText(e, "Could not find technicians."));

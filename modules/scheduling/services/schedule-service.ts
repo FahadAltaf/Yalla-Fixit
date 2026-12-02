@@ -114,6 +114,8 @@ export interface FsmImportSummary {
     noWorkOrder: number;
     noTimes: number;
     noKnownTechnician: number;
+    /* AMC jobs' own appointments, shown as their AMC entries. Absent from an older server. */
+    amcJob?: number;
   };
   unknownResourceIds?: string[];
   // Appointments FSM has for the date that the board has no row for.

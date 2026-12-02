@@ -439,13 +439,24 @@ function ScheduleDialog({ callOut: c, open, onOpenChange, working, setWorking, c
   const [missingLogins, setMissingLogins] = useState(0);
   const [override, setOverride] = useState("");
   const ids = { date: useId(), time: useId(), duration: useId(), override: useId() };
+  /*
+    Opens on the booked crew, lead first, so
+    Find technicians keeps them while they are free. It opened empty, and the
+    suggestion replaced the booked technician (2 Dec 2026).
+  */
+  const [seeded, setSeeded] = useState(false);
+  if (open !== seeded) {
+    setSeeded(open);
+    if (open) setPicked(c.technicianIds);
+  }
 
   const minutes = Number(duration);
   const validSlot = isIsoDate(date) && isTime(time) && Number.isInteger(minutes) && minutes >= 15 && minutes <= 720;
   const slotKey = `${date}|${time}|${minutes}`;
   const fresh = suggestion?.key === slotKey ? suggestion.data : null;
   const suggestedIds = fresh?.suggested.technicianIds ?? [];
-  const differs = fresh !== null && !sameSet(picked, suggestedIds);
+  /* Only once someone is chosen: an empty crew asks for a choice, not a reason. */
+  const differs = fresh !== null && picked.length > 0 && !sameSet(picked, suggestedIds);
   /* The server refuses a crew other than the suggested one without a reason (when there was a suggestion). */
   const reasonRequired = differs && suggestedIds.length > 0;
   const reasonMissing = reasonRequired && override.trim().length < 3;
@@ -457,8 +468,7 @@ function ScheduleDialog({ callOut: c, open, onOpenChange, working, setWorking, c
       async () => {
         const data = await callOutsService.suggest(c.id, date, time, minutes);
         setSuggestion({ key: slotKey, data });
-        setPicked(data.suggested.technicianIds);
-        setOverride("");
+        /* Nobody is picked for the person: the search only marks who is suggested and who is blocked (2 Dec 2026, the user). */
         if (!data.fits.some((f) => f.blockers.length === 0)) toast.warning("Nobody can be picked at that time: everyone is on leave or cannot take this work.");
       },
       "Could not find technicians.",

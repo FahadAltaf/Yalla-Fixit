@@ -94,9 +94,23 @@ export function ProposalWording({
     const numbers = contractClauseNumbers(contract);
     const references = contractClauseReferences(contract);
     const out: Item[] = [];
+    /*
+      A call-out with a scope section of its own prints there (2.x) and its
+      clause is left out of the contract; the clause's number only points
+      at that section. Listing the clause too showed 2.3 and 2.4 twice
+      (2 Dec 2026).
+    */
+    const scoped = new Set(
+      computed.frequencyRows
+        .filter((row) => !isCustomServiceRow(row))
+        .filter((row) => settings.services.find((item) => item.id === row.serviceId)?.hasScopeSection !== false)
+        .map((row) => row.serviceId),
+    );
+    const CALL_OUT_SCOPE: Record<string, string> = { emergencyCallOut: "emergency", nonEmergencyCallOut: "non-emergency" };
 
     for (const clause of settings.clauseList) {
       if (clause.role && NOT_EDITABLE.has(clause.role)) continue;
+      if (clause.role && CALL_OUT_SCOPE[clause.role] && scoped.has(CALL_OUT_SCOPE[clause.role])) continue;
       const number = numbers.get(clause.id);
       // Not on this contract: switched off, or a call-out that was not bought.
       if (!number) continue;

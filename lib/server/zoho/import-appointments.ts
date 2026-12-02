@@ -120,6 +120,8 @@ export type ImportSkipReasons = {
   noWorkOrder: number;
   noTimes: number;
   noKnownTechnician: number;
+  /* An AMC job's own appointment: the board shows it as the job's AMC entry (2 Dec 2026). */
+  amcJob: number;
 };
 
 export type ImportResult = {
@@ -285,6 +287,24 @@ export function takesFsmAppointments(status: string | null | undefined): boolean
  * order, and appointments whose technicians aren't in the portal roster are
  * skipped -- there is no row to place those on.
  */
+/*
+  The FSM appointments AMC booked for its own jobs (AMC_FSM_JOBS, 1 Dec
+  2026). The board already shows each job as its read-only AMC entry
+  (DEV-489), so pulling the appointment too put the same visit on the
+  board twice, and the copy could be moved there behind AMC's back (2 Dec
+  2026). Empty before 20261201100000, when no AMC job had an appointment.
+*/
+async function amcAppointmentIds(admin: Admin, ids: string[]): Promise<Set<string>> {
+  const owned = new Set<string>();
+  if (ids.length === 0) return owned;
+  for (const table of ["amc_visits", "amc_call_outs", "amc_additional_works"]) {
+    const { data, error } = await admin.from(table).select("fsm_appointment_id").in("fsm_appointment_id", ids);
+    if (error) continue;
+    for (const row of data ?? []) if (row.fsm_appointment_id) owned.add(String(row.fsm_appointment_id));
+  }
+  return owned;
+}
+
 export async function importFsmAppointmentsForDay(
   admin: Admin,
   input: { date: string; versionId: string },
@@ -295,6 +315,7 @@ export async function importFsmAppointmentsForDay(
     noWorkOrder: 0,
     noTimes: 0,
     noKnownTechnician: 0,
+    amcJob: 0,
   };
   const empty: ImportResult = { imported: 0, skipped: 0, scanned: 0, reasons: skips };
   try {
@@ -337,12 +358,46 @@ export async function importFsmAppointmentsForDay(
     // simply put right; each is picked up by the day it is really on. An entry
     // created in the portal, or holding an edit that is not approved yet, is
     // left alone and flagged on the board instead.
+    const amcOwned = await amcAppointmentIds(admin, [
+      ...new Set([...appointments.map((a) => a.id), ...(existing ?? []).map((e) => e.fsm_appointment_id as string)]),
+    ]);
     const misfiled = (existing ?? []).filter(
       (e) =>
         e.origin === "fsm" &&
         e.needs_sync !== true &&
         (Date.parse(e.end_at as string) <= dayStartMs || Date.parse(e.start_at as string) >= dayEndMs),
     );
+    /*
+      An AMC job's appointment pulled before the two were told apart, and not
+      edited here: taken off, as its AMC entry already shows the job.
+    */
+    const amcCopies = (existing ?? []).filter(
+      (e) =>
+        e.origin === "fsm" &&
+        e.needs_sync !== true &&
+        amcOwned.has(e.fsm_appointment_id as string) &&
+        !misfiled.some((m) => m.id === e.id),
+    );
+    if (amcCopies.length > 0) {
+      const { error: copyError } = await admin
+        .from("schedule_entries")
+        .delete()
+        .in(
+          "id",
+          amcCopies.map((e) => e.id as string),
+        );
+      if (copyError) console.error("[zoho:importFsmAppointmentsForDay] could not take AMC job copies off the list:", copyError.message);
+      else
+        await admin.from("schedule_audit_events").insert({
+          event_type: "fsm_amc_job_copies_removed",
+          origin: "fsm",
+          schedule_version_id: input.versionId,
+          schedule_date: input.date,
+          before_value: {
+            entries: amcCopies.map((e) => ({ appointment: e.fsm_appointment_name, fsm_appointment_id: e.fsm_appointment_id, start_at: e.start_at, end_at: e.end_at })),
+          },
+        });
+    }
     if (misfiled.length > 0) {
       const { error: removeError } = await admin
         .from("schedule_entries")
@@ -370,7 +425,7 @@ export async function importFsmAppointmentsForDay(
         });
       }
     }
-    const removedIds = new Set(misfiled.map((e) => e.id as string));
+    const removedIds = new Set([...misfiled, ...amcCopies].map((e) => e.id as string));
     const alreadyOnBoard = new Set(
       (existing ?? []).filter((e) => !removedIds.has(e.id as string)).map((e) => e.fsm_appointment_id as string),
     );
@@ -399,7 +454,7 @@ export async function importFsmAppointmentsForDay(
 
     // Read the full record of every appointment we may add, for its crew.
     const candidates = appointments.filter(
-      (a) => !alreadyOnBoard.has(a.id) && resolveAppointmentState(a.Status) !== "cancelled",
+      (a) => !alreadyOnBoard.has(a.id) && !amcOwned.has(a.id) && resolveAppointmentState(a.Status) !== "cancelled",
     );
     const crewByAppointment = new Map<string, string[]>();
     const crewNamesByAppointment = new Map<string, string[]>();
@@ -429,6 +484,10 @@ export async function importFsmAppointmentsForDay(
 
       if (alreadyOnBoard.has(appointment.id)) {
         skips.alreadyOnBoard += 1;
+        continue;
+      }
+      if (amcOwned.has(appointment.id)) {
+        skips.amcJob += 1;
         continue;
       }
       if (resolveAppointmentState(appointment.Status) === "cancelled") {

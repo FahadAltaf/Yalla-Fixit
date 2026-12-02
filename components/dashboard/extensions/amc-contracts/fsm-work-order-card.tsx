@@ -6,6 +6,7 @@ import { toast } from "sonner";
 
 import { SubmitButton } from "@/components/dashboard/shared/kaizen-states";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
 import { amcFresh, amcRequest } from "@/lib/amc/http-cache";
 import type { AmcJobKind } from "@/lib/amc/fsm-work-order";
 
@@ -51,6 +52,35 @@ const SENT: Record<string, string> = {
   unchanged: "Zoho FSM already has it",
   skipped: "Nothing to send to Zoho FSM",
 };
+
+/**
+ * The job's FSM work order number beside its own in the page header
+ * (2 Dec 2026, the user: "should we also show with planned visit tag?"),
+ * so the team can find it in FSM without opening the Job sheet. Shown only
+ * once FSM made it: the number is FSM's, never one the portal makes up.
+ */
+export function FsmWorkOrderBadge({ kind, id, refreshKey = 0 }: { kind: AmcJobKind; id: string; refreshKey?: number }) {
+  const [state, setState] = useState<FsmJobState | null>(null);
+  const url = `/api/amc-fsm-jobs/${kind}/${id}`;
+  useEffect(() => {
+    let current = true;
+    amcRequest<FsmJobState>(url).then(
+      (s) => current && setState(s),
+      () => current && setState(null),
+    );
+    return () => {
+      current = false;
+    };
+  }, [url, refreshKey]);
+  const workOrder = state?.migrated ? (state.fsm_work_order_name ?? null) : null;
+  if (!workOrder) return null;
+  const appointment = state?.fsm_appointment_name ?? null;
+  return (
+    <Badge variant="outline" className="tabular-nums" title={`Zoho FSM work order ${workOrder}${appointment ? `, appointment ${appointment}` : ""}`}>
+      FSM {workOrder}
+    </Badge>
+  );
+}
 
 export function FsmWorkOrderCard({ kind, id, refreshKey = 0 }: { kind: AmcJobKind; id: string; refreshKey?: number }) {
   const [state, setState] = useState<FsmJobState | null>(null);

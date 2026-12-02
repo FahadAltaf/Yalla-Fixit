@@ -48,7 +48,7 @@ import { ChargeCard } from "./visit-charge";
 import { QuotationCard } from "./quotation-card";
 import { HistoryPanel } from "./visit-page";
 import { VisitEditMenu, requestEdit, useEditRequest, type VisitEditItem } from "./visit-edit-menu";
-import { FsmWorkOrderCard } from "./fsm-work-order-card";
+import { FsmWorkOrderBadge, FsmWorkOrderCard } from "./fsm-work-order-card";
 import { slotLabel } from "./visit-status";
 
 /* The work's job sheet (18 Nov 2026): the planned visit's panel on the work's calls. */
@@ -211,6 +211,7 @@ export function AdditionalWorkPage({ id }: { id: string }) {
               <Badge variant="outline" className="tabular-nums">
                 {w.workNo}
               </Badge>
+              <FsmWorkOrderBadge kind="additional_work" id={id} refreshKey={sheetVersion} />
               <RiskBadge risk={w.risk} />
               {v?.late ? (
                 <Badge variant="secondary" className="bg-danger/10 text-danger border-0 font-medium">

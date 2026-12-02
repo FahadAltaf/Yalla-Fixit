@@ -199,7 +199,13 @@ async function numberOnce(admin: Admin, submissionId: string, actor: Actor): Pro
 async function contractLine(admin: Admin, token: string, row: Row, versionNo: number): Promise<{ line: Row } | { error: string }> {
   const service = process.env.AMC_FSM_CONTRACT_SERVICE_ID?.trim() || (await serviceFor(admin, token, null, "ppm"));
   if (!service) return { error: "Zoho FSM has no service for the AMC contract line. Set AMC_FSM_CONTRACT_SERVICE_ID to the FSM service to use." };
-  const standard = (tax: Row | null | undefined) => (tax && Number(tax.Tax_Percentage) === 5 ? tax : null);
+  /*
+    FSM's service record gives the tax's id and name ("Standard Rate"), not
+    its percentage (read 2 Dec 2026): every share was refused while this
+    asked for Tax_Percentage 5. A Zero Rate or exempt tax is never taken.
+  */
+  const standard = (tax: Row | null | undefined) =>
+    tax && tax.Tax_Id && (tax.Tax_Percentage != null ? Number(tax.Tax_Percentage) === 5 : /standard/i.test(String(tax.Tax_Name ?? ""))) ? tax : null;
   let tax = standard((await serviceTaxes(token, { inspection: service })).get(service));
   if (!tax) {
     const fallback = await serviceFor(admin, token, null, "additional_work");

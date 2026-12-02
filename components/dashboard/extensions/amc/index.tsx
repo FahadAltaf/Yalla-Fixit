@@ -639,7 +639,7 @@ export function AmcWizard({ submissionId }: { submissionId?: string } = {}) {
       holds the browser between pages, so a spinner alone stutters and
       looks stuck. Saying which page it is on shows it is moving.
     */
-    const noun = documentType === "proposal" ? "proposal" : draft ? "draft contract" : "contract";
+    const noun = `${draft ? "draft " : ""}${documentType === "proposal" ? "proposal" : "contract"}`;
     const kind = format === "pdf" ? "PDF" : "Word file";
     const toastId = toast.loading(`Preparing the ${noun} ${kind}…`, {
       description:
@@ -845,17 +845,16 @@ export function AmcWizard({ submissionId }: { submissionId?: string } = {}) {
                       <FileText className="size-4" />
                       Preview proposal
                     </Button>
-                    {contractVisible(submissionMeta?.status) ? (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => setPreviewDoc("contract")}
-                      >
-                        <ScrollText className="size-4" />
-                        Preview contract
-                      </Button>
-                    ) : null}
+                    {/* Before the client approves, the contract is read as a draft (2 Dec 2026). */}
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setPreviewDoc("contract")}
+                    >
+                      <ScrollText className="size-4" />
+                      {contractVisible(submissionMeta?.status) ? "Preview contract" : "Preview draft contract"}
+                    </Button>
                   </div>
                 ) : null}
               </div>

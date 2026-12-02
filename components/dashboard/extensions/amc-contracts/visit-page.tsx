@@ -51,7 +51,7 @@ import { FieldStartAction, FieldWorkAccessCard, useFieldWork } from "./field-wor
 import { ChargeCard } from "./visit-charge";
 import { QuotationCard } from "./quotation-card";
 import { VisitEditMenu, requestEdit, type EditRequestPayload, type VisitEditItem } from "./visit-edit-menu";
-import { FsmWorkOrderCard } from "./fsm-work-order-card";
+import { FsmWorkOrderBadge, FsmWorkOrderCard } from "./fsm-work-order-card";
 
 const TABS = ["overview", "crew", "client", "access", "services", "job_sheet", "findings", "photos", "works", "history"] as const;
 type Tab = (typeof TABS)[number];
@@ -388,6 +388,7 @@ export function VisitPage({ id }: { id: string }) {
               <Badge variant="outline" className="tabular-nums">
                 {v.ref}
               </Badge>
+              {kind === "ppm" || kind === "call_out" ? <FsmWorkOrderBadge kind={kind} id={id} refreshKey={sheetVersion} /> : null}
               {v.priority === "emergency" ? (
                 <Badge variant="secondary" className="bg-danger/10 text-danger border-0 font-medium">
                   Emergency
