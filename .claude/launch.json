@@ -20,6 +20,15 @@
       "port": 8081
     },
     {
+      "name": "yfi-web-amc",
+      "runtimeExecutable": "cmd",
+      "runtimeArgs": [
+        "/c",
+        "cd /d ..\\yfi-mobile-app\\YFI-MobileApp && set EXPO_PUBLIC_API_URL=http://localhost:3036&& node scripts/dev-web.mjs --port 8083"
+      ],
+      "port": 8083
+    },
+    {
       "name": "finance-reporting",
       "runtimeExecutable": "cmd",
       "runtimeArgs": [
