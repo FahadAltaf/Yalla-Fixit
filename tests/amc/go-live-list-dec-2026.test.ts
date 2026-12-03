@@ -130,3 +130,15 @@ test("FSM: a cancel carries its note; an unmapped call out is never put under an
   /* A call out booked as covered by decision says so first. */
   assert.match(read("lib/server/amc/call-outs.ts"), /\[`Covered by decision: \$\{overrideReason/);
 });
+
+test("FSM completion puts the crew's arrival and completion on its time sheets; the copy dialog never claims a copy that failed", () => {
+  const fsm = read("lib/server/amc/fsm-work-orders.ts");
+  const complete = fsm.slice(fsm.indexOf("async function completeThroughAppointment"), fsm.indexOf("function appointmentSummary"));
+  assert.match(complete, /await logCrewTimes\(admin, token, kind, id, appointmentId\);\s*if \(COMPLETED\.test/);
+  const log = fsm.slice(fsm.indexOf("async function logCrewTimes"), fsm.indexOf("function appointmentSummary"));
+  assert.match(log, /\.select\("arrived_at, completed_at"\)\.eq\(SHEET_OWNER\[kind\], id\)/);
+  assert.match(log, /`\/Service_Appointments\/\$\{encodeURIComponent\(appointmentId\)\}\/Time_Sheets`/);
+  /* By id in the body: FSM refuses a PUT to /Time_Sheets/{id}. */
+  assert.match(log, /fsmFetch\(token, "\/Time_Sheets", \{ method: "PUT"/);
+  assert.doesNotMatch(read("components/dashboard/extensions/amc-contracts/send-options.tsx"), /Copied to your clipboard\. Paste it/);
+});

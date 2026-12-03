@@ -67,6 +67,7 @@ import {
   ATTENDANCE_LABELS,
   CLOSED_STAGES,
   ENQUIRY_STAGE,
+  enquiryStageShort,
   FOLLOW_UP_CHANNEL_LABELS,
   proposalStartGate,
   type FollowUpChannel,
@@ -478,7 +479,7 @@ export function EnquiryDetail({ id }: { id: string }) {
                 <StatCardGrid columns={4}>
                   <StatCard
                     label="Stage"
-                    value={e.stage}
+                    value={enquiryStageShort(e.stage)}
                     headline={`Enquiry ${e.enquiryNumber} · ${e.source}`}
                     caption={`Since ${formatContractDate(e.stageChangedAt)}`}
                     tone={

@@ -372,7 +372,7 @@ const FLOW: Array<{ record: string; when: string; holds: string }> = [
   { record: "Quotation", when: "When a call out or additional work quotation is generated", holds: "An estimate with its lines; the quotation takes its number" },
   { record: "Job", when: "Once it has a date and a crew", holds: "A work order and an appointment for the crew, with a link to the job in the portal" },
   { record: "Job change", when: "Moved, crew changed, taken off the schedule or cancelled", holds: "The appointment moved or cancelled; a cancelled job cancels its work order" },
-  { record: "Job closed", when: "When the job is closed in the portal", holds: "The work order completed (covered work as Non Billable, extra work priced)" },
+  { record: "Job closed", when: "When the job is closed in the portal", holds: "The work order completed (covered work at AED 0 and not chargeable, extra work priced)" },
 ];
 
 function OverviewTab({ data, loading }: { data: FsmOverviewResponse | null; loading: boolean }) {

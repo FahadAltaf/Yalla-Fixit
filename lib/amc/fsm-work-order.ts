@@ -79,7 +79,13 @@ export function workOrderFields(f: AmcJobFacts): Record<string, unknown> {
     Outside_AMC_Scope__C: f.kind === "additional_work",
     Additional_Work_Identified__C: Boolean(f.additionalWorkFound),
     ...(f.kind === "ppm" && f.visitStatus && PPM_STATUS_LABEL[f.visitStatus] ? { PPM_Status__C: PPM_STATUS_LABEL[f.visitStatus] } : {}),
-    /* Covered by the contract: done, never invoiced (Finance shows it and leaves it out). */
+    /*
+      Covered by the contract: done, never invoiced. FSM keeps Billing Status
+      itself and ignores it from the API, on create and on update (WO4201,
+      3 Dec 2026); what keeps covered work off Finance's invoice queue is a
+      completed work order at AED 0 (isZeroValueCompleted). Sent in case FSM
+      ever takes it.
+    */
     ...(f.chargeable ? {} : { Billing_Status: "Non Billable" }),
   };
 }

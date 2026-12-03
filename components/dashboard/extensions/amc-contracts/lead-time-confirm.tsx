@@ -4,15 +4,15 @@ import { useCallback, useRef, useState } from "react";
 import { TriangleAlert } from "lucide-react";
 
 import { ConfirmationAlertDialog } from "@/components/ui/confirmation-alert-dialog";
-import { isLeadTimeWarning } from "@/lib/amc/lead-time";
+import { isAccessHoursWarning, isLeadTimeWarning } from "@/lib/amc/lead-time";
 
-/** Runs a booking, asking "book anyway?" when the day is inside the lead time. */
+/** Runs a booking, asking "book anyway?" when the day is inside the lead time, or outside the property's entry days or hours (3 Dec 2026). */
 export type LeadTimeGuard = <T>(run: (insideLeadTime: boolean) => Promise<T>) => Promise<T>;
 
 /** Thrown when the user keeps the lead time: nothing was booked. */
 export class LeadTimeKept extends Error {
   constructor() {
-    super("Not booked: pick a later day, or book anyway once the pass is arranged.");
+    super("Not booked: pick another day or time, or book anyway once access is arranged.");
     this.name = "LeadTimeKept";
   }
 }
@@ -54,10 +54,10 @@ export function useLeadTimeConfirm() {
       onOpenChange={(open) => {
         if (!open) settle(false);
       }}
-      title="Book inside the access lead time?"
+      title={isAccessHoursWarning(message) ? "Book outside the property's entry days or hours?" : "Book inside the access lead time?"}
       description={`${message ?? ""} Booking anyway is recorded in the history.`}
       confirmText="Book anyway"
-      cancelText="Pick another day"
+      cancelText={isAccessHoursWarning(message) ? "Pick another time" : "Pick another day"}
       icon={<TriangleAlert className="text-warning size-5" />}
       onConfirm={() => settle(true)}
     />

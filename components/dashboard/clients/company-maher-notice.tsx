@@ -14,7 +14,7 @@ export function CompanyMaherNotice({ company, maherId }: { company: string | nul
   const name = company?.trim();
   if (!name || maherId?.trim()) return null;
   return (
-    <p role="status" className="border-warning/30 bg-warning/10 text-foreground flex items-start gap-2 rounded-lg border px-3 py-2 text-sm sm:col-span-2">
+    <p role="status" className="border-warning/30 bg-warning/10 text-foreground flex items-start gap-2 rounded-lg border px-3 py-2 text-sm col-span-full">
       <TriangleAlert className="text-warning mt-0.5 size-4 shrink-0" aria-hidden />
       <span>
         A Maher ID is required for the company. Without it, Zoho FSM will not create the company &ldquo;{name}&rdquo;. Add the Maher ID, or leave Company empty.

@@ -166,11 +166,13 @@ export function checklistProblems(input: {
  */
 export function parseChecklistPaste(text: string): Array<{ label: string; category: string | null }> {
   const out: Array<{ label: string; category: string | null }> = [];
+  const bullet = (s: string) => s.replace(/^\s*(?:[-*•▪◦]|\d+[.)]|[a-z][.)])\s+/i, "").trim();
   for (const raw of text.split(/\r?\n/)) {
-    const line = raw.replace(/^\s*(?:[-*•▪◦]|\d+[.)]|[a-z][.)])\s+/i, "").trim();
+    const line = bullet(raw);
     if (!line) continue;
     const parts = line.split(/\s*\|\s*|\t+/).map((p) => p.trim()).filter(Boolean);
-    const [category, label] = parts.length >= 2 ? [parts[0], parts.slice(1).join(" ")] : [null, parts[0]];
+    /* The number may follow the group too ("Strainer | 1. Open it"): it kept "1." (3 Dec 2026). */
+    const [category, label] = parts.length >= 2 ? [parts[0], bullet(parts.slice(1).join(" "))] : [null, parts[0]];
     if (!label) continue;
     out.push({ label: label.slice(0, 300), category: category ? category.slice(0, 100) : null });
   }

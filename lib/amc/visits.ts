@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { TRADES } from "./client-profile";
+import { ACCESS_TYPE_LABELS, TRADES, WEEKDAY_SHORT } from "./client-profile";
 
 /**
  * AMC visits on the board (BRD v0.3 5.11; Phase 9: DEV-356, 392-399).
@@ -251,6 +251,23 @@ export function confirmationLabel(state: string | null | undefined, attempts: Re
   }
   return CONFIRMATION_LABELS[state as keyof typeof CONFIRMATION_LABELS] ?? state;
 }
+/**
+ * The same answer in a word or two, for a stat tile that has room for one
+ * line (3 Dec 2026, the user). The tile's footer says the rest.
+ */
+export function confirmationShortLabel(state: string | null | undefined, attempts: ReadonlyArray<{ outcome: AttemptOutcome; attemptedAt: string }>): string {
+  const full = confirmationLabel(state, attempts);
+  const short: Record<string, string> = {
+    "Not requested yet": "Not asked",
+    "Client asked for another date": "New date asked",
+    [CONFIRMATION_LABELS.pending]: "Awaiting",
+    [CONFIRMATION_LABELS.confirmed]: "Confirmed",
+    [CONFIRMATION_LABELS.declined]: "Declined",
+    [CONFIRMATION_LABELS.no_answer]: "No answer",
+  };
+  return short[full] ?? full;
+}
+
 /** "Tue, 8 Dec 2026": how the client's day is written in an attempt's note. */
 export function requestedDayText(iso: string): string {
   return new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
@@ -502,6 +519,78 @@ export const visitActionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("start") }).strict(),
 ]);
 
+/**
+ * A visit moved to another day: the client's yes was for the old day, so
+ * they are asked again (3 Dec 2026). A visit that was "confirmed" only
+ * because the client said yes goes back to scheduled; a reschedule keeps
+ * its own status.
+ */
+export function confirmationAfterNewDay(v: { client_confirmation?: unknown; status?: unknown }, newStatus?: string | null): Record<string, unknown> {
+  if (v.client_confirmation !== "confirmed") return {};
+  return {
+    client_confirmation: "pending",
+    confirmed_at: null,
+    confirmed_by: null,
+    confirmation_channel: null,
+    ...(!newStatus && v.status === "confirmed" ? { status: "scheduled" } : {}),
+  };
+}
+
+/** A property access rule, as far as its permitted days and hours go (0 = Sunday; none = any day). */
+export interface AccessWindowRule {
+  accessType: string;
+  permittedDays: readonly (string | number)[];
+  permittedFrom: string | null;
+  permittedTo: string | null;
+}
+
+const DUBAI_OFFSET_MS = 4 * 60 * 60_000;
+const dubaiParts = (iso: string) => {
+  const d = new Date(Date.parse(iso) + DUBAI_OFFSET_MS);
+  return { day: d.getUTCDay(), time: d.toISOString().slice(11, 16), date: d.toISOString().slice(0, 10) };
+};
+
+/**
+ * Whether the visit's time is one the property lets the crew in (3 Dec
+ * 2026): a gate pass for Sunday to Thursday, 08:00-17:00 does not get the
+ * crew in on a Friday, however approved the pass. Null when every rule
+ * allows the visit's day and hours (or no time is set yet); else what is
+ * wrong, for the Access tab, the start check and the booking warning.
+ *
+ * opts.day: a booking with a day but no time yet is checked on the day
+ * alone. opts.what names the job ("call out"); opts.ending replaces the
+ * closing advice.
+ */
+export function accessWindowProblem(
+  rules: readonly AccessWindowRule[],
+  scheduledStart: string | null,
+  scheduledEnd: string | null,
+  opts: { day?: string | null; what?: string; ending?: string } = {},
+): string | null {
+  const timed = Boolean(scheduledStart && Number.isFinite(Date.parse(scheduledStart)));
+  const dayOnly = !timed && opts.day && /^\d{4}-\d{2}-\d{2}$/.test(opts.day) ? opts.day : null;
+  if (!timed && !dayOnly) return null;
+  const start = timed ? dubaiParts(scheduledStart!) : { day: new Date(`${dayOnly}T00:00:00Z`).getUTCDay(), time: null as string | null, date: dayOnly! };
+  const end = timed && scheduledEnd && Number.isFinite(Date.parse(scheduledEnd)) ? dubaiParts(scheduledEnd) : null;
+  for (const r of rules) {
+    const days = r.permittedDays.map(Number).filter((d) => Number.isInteger(d) && d >= 0 && d <= 6);
+    const from = r.permittedFrom?.slice(0, 5) || null;
+    const to = r.permittedTo?.slice(0, 5) || null;
+    const dayOk = days.length === 0 || days.length === 7 || days.includes(start.day);
+    const fromOk = !from || !start.time || start.time >= from;
+    /* A visit running past midnight ends on another day: its end is checked against the hours only on the same day. */
+    const toOk = !to || !start.time || (end ? end.date === start.date && end.time <= to : start.time < to);
+    if (dayOk && fromOk && toOk) continue;
+    const label = ACCESS_TYPE_LABELS[r.accessType as keyof typeof ACCESS_TYPE_LABELS] ?? r.accessType.replace(/_/g, " ");
+    const allowedDays = days.length === 0 || days.length === 7 ? "any day" : [...days].sort().map((d) => WEEKDAY_SHORT[d]).join(", ");
+    const hours = from && to ? `, ${from}–${to}` : from ? `, from ${from}` : to ? `, until ${to}` : "";
+    const [, m, d] = start.date.split("-");
+    const when = `${WEEKDAY_SHORT[start.day]} ${d}/${m}${start.time ? `, ${start.time}${end ? `–${end.time}` : ""}` : ""}`;
+    return `${label} lets the crew in ${allowedDays}${hours}; the ${opts.what ?? "visit"} is ${when}. ${opts.ending ?? "Move the visit to a time it allows."}`;
+  }
+  return null;
+}
+
 /** What must be in place before a visit starts, and the tab where each is filled in. */
 export type StartProblem = { tab: "crew" | "client" | "access" | null; text: string };
 
@@ -513,16 +602,30 @@ export type StartProblem = { tab: "crew" | "client" | "access" | null; text: str
 export function startProblems(v: {
   status: string;
   contractActive: boolean;
+  /** The contract's first day of coverage and today, both YYYY-MM-DD in Dubai. */
+  coverageStart?: string | null;
+  today?: string;
   technicianIds: readonly string[];
   scheduledStart: string | null;
   scheduledEnd: string | null;
   clientConfirmation: string | null;
   accessStatus: string | null;
+  /** The property's access rules: the visit must fall on a day and at hours they allow. */
+  accessRules?: readonly AccessWindowRule[];
 }): StartProblem[] {
   const startable = ["not_scheduled", "scheduled", "rescheduled", "confirmed", "pending_access"];
   if (!startable.includes(v.status)) return [{ tab: null, text: `The visit is ${v.status.replace(/_/g, " ")}, so it cannot be started.` }];
   const out: StartProblem[] = [];
   if (!v.contractActive) out.push({ tab: null, text: "The contract is not active." });
+  /*
+    Not before the contract's coverage starts (3 Dec 2026): a visit closed
+    before then could not be counted against the contract ("That date is
+    outside the contract period"), so it was done and never used up.
+  */
+  if (v.coverageStart && v.today && v.today < v.coverageStart) {
+    const [y, m, d] = v.coverageStart.split("-");
+    out.push({ tab: null, text: `Coverage starts on ${d}/${m}/${y}: the visit can start from then.` });
+  }
   if (!v.technicianIds.length) out.push({ tab: "crew", text: "Choose the crew." });
   if (!v.scheduledStart || !v.scheduledEnd) out.push({ tab: "crew", text: "Set the visit's date and time." });
   if (v.clientConfirmation !== "confirmed") out.push({ tab: "client", text: "Confirm the visit with the client." });
@@ -530,6 +633,8 @@ export function startProblems(v: {
   if (v.accessStatus !== "approved" && v.accessStatus !== "not_required") {
     out.push({ tab: "access", text: accessProblemText(v.accessStatus) });
   }
+  const outside = accessWindowProblem(v.accessRules ?? [], v.scheduledStart, v.scheduledEnd);
+  if (outside) out.push({ tab: "access", text: outside });
   return out;
 }
 

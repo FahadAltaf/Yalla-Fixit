@@ -38,6 +38,21 @@ export const ENQUIRY_STAGE = {
   onHold: "On Hold",
 } as const;
 
+/**
+ * A stage in a word or two, for a stat tile with room for one line (3 Dec
+ * 2026, the user). Display only: the stored stage stays as it is, and a
+ * stage named in configuration shows as written.
+ */
+const ENQUIRY_STAGE_SHORT: Record<string, string> = {
+  [ENQUIRY_STAGE.detailsCaptured]: "Details taken",
+  [ENQUIRY_STAGE.siteVisitScheduled]: "Visit booked",
+  [ENQUIRY_STAGE.proposalPreparation]: "Preparing",
+  [ENQUIRY_STAGE.proposalSubmitted]: "Proposal sent",
+  [ENQUIRY_STAGE.underNegotiation]: "Negotiating",
+  [ENQUIRY_STAGE.awaitingDecision]: "Decision due",
+};
+export const enquiryStageShort = (stage: string): string => ENQUIRY_STAGE_SHORT[stage] ?? stage;
+
 /** Closed: the enquiry has its outcome. */
 export const CLOSED_STAGES: readonly string[] = [ENQUIRY_STAGE.won, ENQUIRY_STAGE.lost];
 /** The idle clock stops here. */

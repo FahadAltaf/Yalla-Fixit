@@ -15,6 +15,14 @@ export const RENEWAL_OUTCOME_LABELS: Record<RenewalOutcome, string> = {
   not_renewed: "Not renewed",
   lapsed: "Lapsed",
 };
+/** The outcome in a word or two, for a stat tile with room for one line (3 Dec 2026). */
+export const RENEWAL_OUTCOME_SHORT: Record<RenewalOutcome, string> = {
+  renewed: "Renewed",
+  renewed_revised_scope: "New scope",
+  under_negotiation: "Negotiating",
+  not_renewed: "Not renewed",
+  lapsed: "Lapsed",
+};
 /** The renewal is settled: no more reminders or escalation. */
 export const FINAL_OUTCOMES: readonly RenewalOutcome[] = ["renewed", "renewed_revised_scope", "not_renewed", "lapsed"];
 /** The ones the team records by hand; renewed and lapsed are also set by the system. */

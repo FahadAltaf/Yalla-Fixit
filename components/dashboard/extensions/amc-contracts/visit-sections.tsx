@@ -25,11 +25,13 @@ import {
   LOGGED_OUTCOMES,
   confirmationLabel,
   openDateRequest,
+  accessWindowProblem,
   requestedDayText,
   startProblems,
   type AttemptOutcome,
   type Trade,
 } from "@/lib/amc/visits";
+import { todayInDubai } from "@/lib/amc/contracts";
 import { formatPhone } from "@/lib/phone/format-phone";
 import { clientProfileService, type AccessRuleRecord } from "@/modules/amc-contracts/client-profile-service";
 import { visitsService, type VisitDetail, type VisitSuggestion } from "@/modules/amc-contracts/visits-service";
@@ -141,17 +143,22 @@ export function StartVisitAction({
   const problems = startProblems({
     status: v.status,
     contractActive,
+    coverageStart: v.contractStartDate,
+    today: todayInDubai(),
     technicianIds: v.technicianIds,
     scheduledStart: v.scheduledStart,
     scheduledEnd: v.scheduledEnd,
     clientConfirmation: v.clientConfirmation,
     accessStatus: v.accessStatus,
+    accessRules: v.accessRules,
   });
+  /* An approved pass is not enough on a day or at hours the property does not let the crew in (3 Dec 2026). */
+  const outsideAccess = accessWindowProblem(v.accessRules, v.scheduledStart, v.scheduledEnd);
   const checks = [
     { tab: "crew" as const, label: "Crew chosen", ok: v.technicianIds.length > 0 },
     { tab: "crew" as const, label: "Date and time set", ok: Boolean(v.scheduledStart && v.scheduledEnd) },
     { tab: "client" as const, label: "Confirmed with the client", ok: v.clientConfirmation === "confirmed" },
-    { tab: "access" as const, label: "Access sorted", ok: v.accessStatus === "approved" || v.accessStatus === "not_required" },
+    { tab: "access" as const, label: "Access sorted", ok: (v.accessStatus === "approved" || v.accessStatus === "not_required") && !outsideAccess },
   ];
   const start = () =>
     void run(
@@ -204,6 +211,14 @@ export function StartVisitAction({
           ))}
         </ul>
         {!contractActive ? <p className="text-destructive text-sm">The contract is not active, so its visits cannot start.</p> : null}
+        {problems
+          /* What a tick cannot say: coverage not started, or a visit day the property does not let the crew in. */
+          .filter((p) => p.text.startsWith("Coverage starts") || p.text === outsideAccess)
+          .map((p) => (
+            <p key={p.text} className="text-destructive text-sm">
+              {p.text}
+            </p>
+          ))}
       </SectionDialog>
     </>
   );
@@ -283,11 +298,15 @@ export function ConfirmationSection({ visit: v, canEdit, working, setWorking, ch
   const attemptChannel: Channel = channel;
   const requestChannels = (["whatsapp", "email"] as const).filter((c) => rule.attemptChannels.includes(c));
   const sendChannels = requestChannels.length ? requestChannels : (["whatsapp", "email"] as const);
-  const requestBlocked = tries.exhausted
-    ? `All ${rule.attemptCount} requests have been sent with no answer`
-    : tries.nextAllowedAt
-      ? `The next request can go from ${formatDateTime(tries.nextAllowedAt)}`
-      : null;
+  /* Once the client confirmed there is nothing left to ask (3 Dec 2026: the tile still said a request could go). */
+  const confirmed = state === "confirmed";
+  const requestBlocked = confirmed
+    ? "The client already confirmed this visit"
+    : tries.exhausted
+      ? `All ${rule.attemptCount} requests have been sent with no answer`
+      : tries.nextAllowedAt
+        ? `The next request can go from ${formatDateTime(tries.nextAllowedAt)}`
+        : null;
 
   const logAttempt = () =>
     void run(
@@ -371,8 +390,10 @@ export function ConfirmationSection({ visit: v, canEdit, working, setWorking, ch
             icon={<Send />}
             label="Requests sent"
             value={`${tries.tried} of ${rule.attemptCount}`}
-            sub={tries.exhausted ? "All used up" : tries.nextAllowedAt ? `Next from ${formatDateTime(tries.nextAllowedAt)}` : "Ask to confirm can go now"}
-            tone={tries.exhausted ? "warning" : undefined}
+            sub={
+              confirmed ? "None needed: the client confirmed" : tries.exhausted ? "All used up" : tries.nextAllowedAt ? `Next from ${formatDateTime(tries.nextAllowedAt)}` : "The next request can go now"
+            }
+            tone={tries.exhausted && !confirmed ? "warning" : undefined}
           />
           <FactTile
             icon={<PhoneCall />}
@@ -507,6 +528,8 @@ export function AccessSection({ visit: v, canEdit, working, setWorking, changed 
     setAddingRule((n) => n + 1);
   };
   const ids = { until: useId(), note: useId(), file: useId() };
+  /* The rule's days and hours against the visit's time (3 Dec 2026): an approved pass does not open the gate on a day the rule shuts it. Only while the visit is still to be done. */
+  const outsideAccess = PLANNABLE_STATUSES.includes(v.status) ? accessWindowProblem(v.accessRules, v.scheduledStart, v.scheduledEnd) : null;
   /* Which access rule the pass is for, and its status (17 Nov 2026). */
   const [passType, setPassType] = useState<PassType>(() => newPassType(v.accessRules));
 
@@ -634,6 +657,13 @@ export function AccessSection({ visit: v, canEdit, working, setWorking, changed 
           ) : null
         }
       >
+        {outsideAccess ? (
+          <Alert variant="warning">
+            <CalendarClock className="text-warning" />
+            <AlertTitle>The crew cannot get in at this visit's time</AlertTitle>
+            <AlertDescription>{outsideAccess}</AlertDescription>
+          </Alert>
+        ) : null}
         {/*
           Nothing asked and nothing on file (25 Nov 2026): one compact box, not
           two tall empty ones; otherwise each part, an empty one as one line.

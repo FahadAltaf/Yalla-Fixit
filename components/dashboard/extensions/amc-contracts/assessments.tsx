@@ -815,14 +815,14 @@ export function AssessmentDetail({ id }: { id: string }) {
                 <StatCardGrid columns={4}>
                   <StatCard
                     label="Status"
-                    value={stage.label}
+                    value={stage.short ?? stage.label}
                     headline={stage.caption}
                     caption={a.approverName ? `Approver: ${a.approverName}` : `Site visit ${a.assessmentNumber}${a.enquiryId ? " · from an enquiry" : ""}`}
                     tone={stage.tone === "good" ? "good" : stage.tone === "bad" ? "bad" : stage.tone === "neutral" ? "neutral" : "progress"}
                   />
                   <StatCard
                     label="Attendance"
-                    value={draft.attendance ? (ATTENDANCE_LABELS[draft.attendance as SiteVisitAttendance] ?? draft.attendance) : "Not yet"}
+                    value={draft.attendance === "client_no_show" ? "No client" : draft.attendance ? (ATTENDANCE_LABELS[draft.attendance as SiteVisitAttendance] ?? draft.attendance) : "Not yet"}
                     tone={draft.attendance === "attended" ? "good" : notAttended ? "bad" : "neutral"}
                     headline={draft.attendance ? "Recorded on the mobile app" : `Recorded by ${a.assessorName ?? "the inspector"} on site`}
                     caption={draft.assessedOn ? `Visited on ${formatContractDate(draft.assessedOn)}` : "No visit date yet"}
@@ -1007,7 +1007,7 @@ export function AssessmentDetail({ id }: { id: string }) {
                 <StatCardGrid columns={4}>
                   <StatCard
                     label="Report"
-                    value={a.status === "completed" ? "Completed" : draft.attendance ? "Being filled in" : "Not started"}
+                    value={a.status === "completed" ? "Completed" : draft.attendance ? "In progress" : "Not started"}
                     headline={a.completedAt ? `Completed ${dubaiDay(a.completedAt)}, ${dubaiTime(a.completedAt)}` : "Filled in by the inspector on the mobile app"}
                     caption={
                       a.approvedAt
@@ -1477,17 +1477,17 @@ const STAGE_TONE_CLASSES: Record<StageTone, string> = {
  * sent back by the approver, awaiting approval, approved; or what the
  * inspector recorded instead (client not there, cancelled, rescheduled).
  */
-function siteVisitStage(a: AssessmentRecord): { label: string; tone: StageTone; caption: string } {
+function siteVisitStage(a: AssessmentRecord): { label: string; tone: StageTone; caption: string; short?: string } {
   if (a.approvedAt) return { label: "Approved", tone: "good", caption: `Approved ${formatDateTime(a.approvedAt)}` };
   if (a.status === "completed") {
     return a.approverId
-      ? { label: "Awaiting approval", tone: "warn", caption: `Completed${a.completedAt ? ` ${formatDateTime(a.completedAt)}` : ""}; waiting for ${a.approverName ?? "the approver"}` }
+      ? { label: "Awaiting approval", short: "For approval", tone: "warn", caption: `Completed${a.completedAt ? ` ${formatDateTime(a.completedAt)}` : ""}; waiting for ${a.approverName ?? "the approver"}` }
       : { label: "Completed", tone: "good", caption: a.completedAt ? `Completed ${formatDateTime(a.completedAt)}` : "Completed on site" };
   }
   if (a.sentBackAt) return { label: "Sent back", tone: "warn", caption: `By ${a.approverName ?? "the approver"} ${formatDateTime(a.sentBackAt)}; the inspector is putting it right` };
   if (a.attendance === "attended") return { label: "In progress", tone: "progress", caption: "Attended; the inspector is filling it in on site" };
   if (a.attendance === "cancelled") return { label: "Cancelled", tone: "bad", caption: "Recorded as cancelled on site" };
-  if (a.attendance === "client_no_show") return { label: "Client not available", tone: "bad", caption: "The client was not there on the day" };
+  if (a.attendance === "client_no_show") return { label: "Client not available", short: "No client", tone: "bad", caption: "The client was not there on the day" };
   if (a.attendance === "rescheduled") return { label: "Rescheduled", tone: "warn", caption: "To be booked again" };
   if (a.scheduledAt) return { label: "Booked", tone: "neutral", caption: `For ${formatDateTime(a.scheduledAt)}` };
   return { label: "To book", tone: "neutral", caption: "No date yet" };

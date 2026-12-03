@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { isLeadTimeWarning, leadTimeMessage, leadTimeShortfall, longestLeadTime } from "@/lib/amc/lead-time";
+import { isAccessHoursWarning, isLeadTimeWarning, leadTimeMessage, leadTimeShortfall, longestLeadTime } from "@/lib/amc/lead-time";
 import { checkFieldLeadTime, checkLeadTime } from "@/lib/server/amc/lead-time";
 import { fakeSupabase } from "./fake-supabase";
 
@@ -54,4 +54,27 @@ test("a call out booked anyway is written to its history; an approved pass needs
   assert.equal(events.length, 1);
   assert.equal(events[0].entity_id, "co1");
   assert.equal(await checkFieldLeadTime(w.client as never, { kind: "call_out", id: "co2", contractId: "c1", day }, actor), null);
+});
+
+/* 3 Dec 2026: a booking on a day or at hours the property's rules shut is asked about too, pass or not. */
+test("a booking outside the entry days or hours asks 'book anyway?', even with the pass in hand", async () => {
+  const w = fakeSupabase({
+    amc_property_access_rules: [
+      { property_id: "p2", access_type: "community_gate_pass", issuer: null, lead_time_days: 0, permitted_days: [0, 1, 2, 3, 4], permitted_from: "08:00:00", permitted_to: "17:00:00", active: true },
+    ],
+  });
+  /* Sat 5 Dec 2026, 09:00-10:30 Dubai, with the pass approved. */
+  const sat = { start: "2026-12-05T05:00:00Z", end: "2026-12-05T06:30:00Z" };
+  await assert.rejects(
+    () => checkLeadTime(w.client as never, "p2", "2026-12-05", { now, accessReady: true, slot: sat }),
+    (e: { status?: number; message: string }) =>
+      e.status === 409 && isLeadTimeWarning(e.message) && isAccessHoursWarning(e.message) && /the visit is Sat 05\/12, 09:00–10:30\. The crew may not get in\./.test(e.message),
+  );
+  const booked = await checkLeadTime(w.client as never, "p2", "2026-12-05", { now, accessReady: true, slot: sat, acknowledged: true });
+  assert.match(booked?.outsideHours ?? "", /Community gate pass lets the crew in Sun, Mon, Tue, Wed, Thu, 08:00–17:00/);
+  /* The day alone when there is no time yet; a call out names itself. */
+  await assert.rejects(() => checkLeadTime(w.client as never, "p2", "2026-12-04", { now, what: "call out" }), /the call out is Fri 04\/12\. /);
+  /* Sun 6 Dec, 09:00: allowed. Sun 18:00: after the gate closes. */
+  assert.equal(await checkLeadTime(w.client as never, "p2", "2026-12-06", { now, slot: { start: "2026-12-06T05:00:00Z", end: "2026-12-06T06:30:00Z" } }), null);
+  await assert.rejects(() => checkLeadTime(w.client as never, "p2", "2026-12-06", { now, slot: { start: "2026-12-06T14:00:00Z", end: null } }), /Sun 06\/12, 18:00/);
 });

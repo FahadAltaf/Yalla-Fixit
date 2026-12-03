@@ -551,7 +551,9 @@ export async function performWorkAction(admin: Admin, id: string, action: Additi
     case "schedule": {
       const withCrew = Boolean(action.time || action.durationMinutes || action.technicianIds?.length);
       /* DEV-493: inside the property's access lead time only when the user says to book anyway. */
-      const leadTime = () => checkFieldLeadTime(admin, { kind: "additional_work", id, contractId: String(row.contract_id), day: action.date, acknowledged: action.insideLeadTime }, actor);
+      /* 3 Dec 2026: and against the property's entry days or hours, with the time once there is one. */
+      const leadTime = (slot?: { start: string; end: string }) =>
+        checkFieldLeadTime(admin, { kind: "additional_work", id, contractId: String(row.contract_id), day: action.date, acknowledged: action.insideLeadTime, slot }, actor);
       if (!withCrew) {
         await leadTime();
         if (planning) await plan({ scheduled_for: action.date });
@@ -576,7 +578,7 @@ export async function performWorkAction(admin: Admin, id: string, action: Additi
         overrideReason: action.overrideReason ?? null,
         ignoreIds: [id],
       });
-      await leadTime();
+      await leadTime(slot);
       const beforeSlot = await workSlot(admin, id);
       const slotChanges = {
         scheduled_for: action.date,

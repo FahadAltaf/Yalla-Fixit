@@ -1,11 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Database } from "lucide-react";
 import { toast } from "sonner";
 
 import { CompanyMaherNotice } from "./company-maher-notice";
 
 import { ActionDialogContent, ErrorState, SubmitButton } from "@/components/dashboard/shared/kaizen-states";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import DateSelect from "@/components/ui/date-select";
 import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -57,6 +59,7 @@ export function ClientDialog({
   const [amc, setAmc] = useState<ClientAmcFields | null>(null);
   const [touched, setTouched] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [puttingInFsm, setPuttingInFsm] = useState(false);
 
   useEffect(() => {
     if (!open || creating) return;
@@ -81,23 +84,51 @@ export function ClientDialog({
   const readOnly = !creating && record !== null && !record.canEditContact;
   const ready = creating || record !== null;
   const problem = contactProblem(contact, { savedInFsm });
+  /* A client only the portal has, while the portal can write to FSM: offer to create them there now (3 Dec 2026). */
+  const offerFsm = !creating && record !== null && !readOnly && !record.client.fsmContactId && Boolean(record.fsmWritable);
+  const fsmProblem = offerFsm ? contactProblem(contact, { savedInFsm: true }) : null;
+  const busy = saving || puttingInFsm;
   const set = (key: keyof ClientContactInput) => (value: string) => {
     setTouched(true);
     setContact((c) => ({ ...c, [key]: value.trim() ? value : null }));
   };
   const setAmcField = <K extends keyof ClientAmcFields>(key: K, value: ClientAmcFields[K]) => setAmc((a) => (a ? { ...a, [key]: value } : a));
 
+  const trimmed = (): ClientContactInput => ({
+    name: contact.name.trim(),
+    email: contact.email?.trim() || null,
+    phone: contact.phone?.trim() || null,
+    company: contact.company?.trim() || null,
+    maherId: contact.maherId?.trim() || null,
+    notes: contact.notes?.trim() || null,
+  });
+
+  /* The edits saved first (FSM is made from the portal's copy), then the client created in FSM, or linked to the one with this email. */
+  async function putInFsm() {
+    if (!offerFsm || fsmProblem || busy || creating) return;
+    setPuttingInFsm(true);
+    try {
+      await clientsService.update(clientId, { ...trimmed(), amc: amc ?? undefined });
+      const r = await clientsService.putInFsm(clientId);
+      toast.success(r.state === "linked" ? "Linked to the client Zoho FSM already has" : "Created in Zoho FSM", {
+        description:
+          r.state === "linked"
+            ? `Zoho FSM already had ${contact.email ?? "this email"}, so this client now uses that FSM contact.`
+            : "Saved in Zoho FSM and the portal. Edits from now on are saved in FSM too.",
+      });
+      onOpenChange(false);
+      onSaved({ id: clientId, name: contact.name.trim() });
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Zoho FSM did not take the client.");
+    } finally {
+      setPuttingInFsm(false);
+    }
+  }
+
   async function save() {
-    if (problem || saving) return;
+    if (problem || busy) return;
     setSaving(true);
-    const input: ClientContactInput = {
-      name: contact.name.trim(),
-      email: contact.email?.trim() || null,
-      phone: contact.phone?.trim() || null,
-      company: contact.company?.trim() || null,
-      maherId: contact.maherId?.trim() || null,
-      notes: contact.notes?.trim() || null,
-    };
+    const input = trimmed();
     try {
       if (creating) {
         const { client, existed } = await clientsService.create(input);
@@ -127,8 +158,8 @@ export function ClientDialog({
   };
 
   return (
-    <Dialog open={open} onOpenChange={(next) => !saving && onOpenChange(next)}>
-      <ActionDialogContent busy={saving} className="max-h-[88vh] overflow-y-auto sm:max-w-xl">
+    <Dialog open={open} onOpenChange={(next) => !busy && onOpenChange(next)}>
+      <ActionDialogContent busy={busy} className="max-h-[88vh] overflow-y-auto sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>{creating ? "Add a client" : record ? `Edit ${record.client.name}` : "Edit client"}</DialogTitle>
           <DialogDescription>
@@ -160,6 +191,32 @@ export function ClientDialog({
           </p>
         ) : (
           <div className="grid gap-4 py-1">
+            {offerFsm ? (
+              <Alert>
+                <Database />
+                <AlertTitle>Not in Zoho FSM yet</AlertTitle>
+                <AlertDescription className="grid gap-3">
+                  <span>
+                    AMC creates the client in FSM when a contract is signed. Create them now to book work for them in FSM straight away. If FSM already has their email,
+                    this client is linked to that contact instead.
+                  </span>
+                  <div className="flex flex-wrap items-center gap-3">
+                    <SubmitButton
+                      size="sm"
+                      variant="outline"
+                      icon={<Database className="size-4" />}
+                      pending={puttingInFsm}
+                      pendingLabel="Creating in Zoho FSM…"
+                      disabled={Boolean(fsmProblem) || saving}
+                      onClick={() => void putInFsm()}
+                    >
+                      Save and create in Zoho FSM
+                    </SubmitButton>
+                    {fsmProblem ? <span className="text-muted-foreground text-xs">{fsmProblem}</span> : null}
+                  </div>
+                </AlertDescription>
+              </Alert>
+            ) : null}
             <Field label="Name" htmlFor="client-name" required error={showError("name")}>
               <Input id="client-name" value={contact.name} onChange={(e) => set("name")(e.target.value)} placeholder="Who the work is for" maxLength={200} />
             </Field>
@@ -259,11 +316,11 @@ export function ClientDialog({
         )}
 
         <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={saving}>
+          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={busy}>
             {readOnly ? "Close" : "Cancel"}
           </Button>
           {readOnly || (loaded && "error" in loaded) ? null : (
-            <SubmitButton onClick={() => void save()} pending={saving} pendingLabel="Saving…" disabled={!ready || Boolean(problem)}>
+            <SubmitButton onClick={() => void save()} pending={saving} pendingLabel="Saving…" disabled={!ready || Boolean(problem) || puttingInFsm}>
               {creating ? "Add client" : "Save changes"}
             </SubmitButton>
           )}

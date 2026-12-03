@@ -156,7 +156,15 @@ export function StatCard({
     >
       <CardHeader>
         <CardDescription className="truncate">{label}</CardDescription>
-        <CardTitle className="text-2xl font-semibold tabular-nums @[250px]/card:text-3xl">
+        {/*
+          One line always (3 Dec 2026, the user: "Confirmed by the client"
+          broke onto two lines). Pages pass short tile words; a name that is
+          still too long is cut with an ellipsis and reads in full on hover.
+        */}
+        <CardTitle
+          className="min-w-0 truncate text-2xl font-semibold tabular-nums @[250px]/card:text-3xl"
+          title={typeof value === "string" ? value : undefined}
+        >
           {value}
         </CardTitle>
         {trend ? (
