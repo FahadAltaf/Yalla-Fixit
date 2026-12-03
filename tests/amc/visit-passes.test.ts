@@ -1,9 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import path from "node:path";
 
-import { accessFromPasses, defaultPassStatus, startProblems } from "@/lib/amc/visits";
+import { accessFromPasses, accessWindowProblem, confirmationAfterNewDay, defaultPassStatus, startProblems } from "@/lib/amc/visits";
 import { refreshPropertyVisitsAccess } from "@/lib/server/amc/visits";
 import { fakeSupabase } from "./fake-supabase";
+
+const read = (file: string) => readFileSync(path.join(process.cwd(), file), "utf8");
 
 /* 17 Nov 2026: a visit's access is worked out from its passes. */
 const day = "2026-11-20";
@@ -38,6 +42,14 @@ test("start: nothing missing, nothing to fix", () => {
 
 test("start: a visit already under way cannot start again", () => {
   assert.equal(startProblems({ status: "in_progress", contractActive: true, technicianIds: ["t1"], scheduledStart: "x", scheduledEnd: "y", clientConfirmation: "confirmed", accessStatus: "approved" })[0].tab, null);
+});
+
+/* 3 Dec 2026: a visit started before the contract's coverage was closed without its usage being recorded. */
+test("start: not before the contract's coverage starts", () => {
+  const ready = { status: "confirmed", contractActive: true, technicianIds: ["t1"], scheduledStart: "2026-12-03T05:00:00Z", scheduledEnd: "2026-12-03T06:00:00Z", clientConfirmation: "confirmed", accessStatus: "not_required" };
+  assert.deepEqual(startProblems({ ...ready, coverageStart: "2026-12-10", today: "2026-12-03" }), [{ tab: null, text: "Coverage starts on 10/12/2026: the visit can start from then." }]);
+  assert.deepEqual(startProblems({ ...ready, coverageStart: "2026-12-10", today: "2026-12-10" }), []);
+  assert.deepEqual(startProblems({ ...ready, coverageStart: null, today: "2026-12-03" }), []);
 });
 
 test("a property pass valid on the visit day approves the visits there", async () => {
@@ -106,4 +118,49 @@ test("a visit starts only with an approved pass valid on the day; the message sa
     assert.equal(problems[0].tab, "access");
     assert.match(problems[0].text, new RegExp(word));
   }
+});
+
+/* 3 Dec 2026: an approved gate pass for Sun-Thu, 08:00-17:00 counted as access sorted for a Friday visit. */
+test("access: the visit must fall on a day and at hours the property's rules allow", () => {
+  const gate = { accessType: "community_gate_pass", permittedDays: ["0", "1", "2", "3", "4"], permittedFrom: "08:00:00", permittedTo: "17:00:00" };
+  /* Fri 4 Dec 2026, 09:00-10:30 Dubai. */
+  assert.equal(
+    accessWindowProblem([gate], "2026-12-04T05:00:00Z", "2026-12-04T06:30:00Z"),
+    "Community gate pass lets the crew in Sun, Mon, Tue, Wed, Thu, 08:00–17:00; the visit is Fri 04/12, 09:00–10:30. Move the visit to a time it allows.",
+  );
+  /* Thu 3 Dec, 09:00-10:30: allowed. */
+  assert.equal(accessWindowProblem([gate], "2026-12-03T05:00:00Z", "2026-12-03T06:30:00Z"), null);
+  /* Thu, 16:00-18:00 Dubai: runs past the gate's hours. */
+  assert.match(accessWindowProblem([gate], "2026-12-03T12:00:00Z", "2026-12-03T14:00:00Z") ?? "", /Thu 03\/12, 16:00–18:00/);
+  /* Thu, 07:00 Dubai: before it opens. */
+  assert.ok(accessWindowProblem([gate], "2026-12-03T03:00:00Z", "2026-12-03T04:00:00Z"));
+  /* Any day, no hours; no time set yet; no rules: nothing to say. */
+  assert.equal(accessWindowProblem([{ accessType: "other", permittedDays: [], permittedFrom: null, permittedTo: null }], "2026-12-04T05:00:00Z", null), null);
+  assert.equal(accessWindowProblem([gate], null, null), null);
+  assert.equal(accessWindowProblem([], "2026-12-04T05:00:00Z", "2026-12-04T06:30:00Z"), null);
+
+  const ready = { status: "confirmed", contractActive: true, technicianIds: ["t1"], scheduledStart: "2026-12-04T05:00:00Z", scheduledEnd: "2026-12-04T06:30:00Z", clientConfirmation: "confirmed", accessStatus: "approved" };
+  const problems = startProblems({ ...ready, accessRules: [gate] });
+  assert.deepEqual(problems.map((p) => p.tab), ["access"]);
+});
+
+/* 3 Dec 2026: a confirmed visit moved to another day still read "confirmed", and Ask to confirm still offered a request. */
+test("confirmation: a new day asks the client again; a confirmed visit is not asked", () => {
+  assert.deepEqual(confirmationAfterNewDay({ client_confirmation: "confirmed", status: "confirmed" }), {
+    client_confirmation: "pending",
+    confirmed_at: null,
+    confirmed_by: null,
+    confirmation_channel: null,
+    status: "scheduled",
+  });
+  /* A reschedule sets its own status. */
+  assert.equal("status" in confirmationAfterNewDay({ client_confirmation: "confirmed", status: "confirmed" }, "rescheduled"), false);
+  assert.deepEqual(confirmationAfterNewDay({ client_confirmation: "pending", status: "scheduled" }), {});
+  const server = read("lib/server/amc/visits.ts");
+  assert.match(server, /if \(v\.client_confirmation === "confirmed"\) throw new ContractError\("The client already confirmed this visit\.", 409\)/);
+  assert.match(server, /\.\.\.confirmationAfterNewDay\(v, reschedule \? "rescheduled" : null\)/);
+  assert.match(read("lib/server/amc/ppm.ts"), /\.\.\.confirmationAfterNewDay\(v, reschedule \? "rescheduled" : null\)/);
+  const ui = read("components/dashboard/extensions/amc-contracts/visit-sections.tsx");
+  assert.doesNotMatch(ui, /Ask to confirm can go now/);
+  assert.match(ui, /confirmed \? "None needed: the client confirmed"/);
 });

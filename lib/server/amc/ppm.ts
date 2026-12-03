@@ -19,7 +19,7 @@ import {
   type VisitStatus,
   type WorkingCalendar,
 } from "@/lib/amc/ppm";
-import { effectiveAccess, type AccessStatus } from "@/lib/amc/visits";
+import { confirmationAfterNewDay, effectiveAccess, type AccessStatus } from "@/lib/amc/visits";
 import { recordAmcAudit } from "@/lib/server/amc/audit";
 import { ContractError, isMissingTable } from "@/lib/server/amc/contracts";
 import { notifyUsers } from "@/lib/server/amc/notifications";
@@ -132,7 +132,7 @@ export interface ContractPpm {
 }
 
 const VISIT_COLUMNS =
-  "id, contract_id, visit_no, status, cycle_start, cycle_end, window_start, window_end, target_date, original_target_date, reschedule_count, source, status_reason, overdue_notified_at, " +
+  "id, contract_id, visit_no, status, cycle_start, cycle_end, window_start, window_end, target_date, original_target_date, reschedule_count, source, status_reason, overdue_notified_at, client_confirmation, " +
   "lines:amc_visit_lines!amc_visit_lines_visit_id_fkey(id, entitlement_id, service_id, service_label, occurrence, status, home_window_start, home_window_end, home_target_date)";
 
 const BOARD_COLUMNS = "scheduled_start, technician_ids, client_confirmation, access_status, access_valid_until";
@@ -675,6 +675,17 @@ async function runPpmAction(admin: Admin, contractId: string, action: PpmAction,
       await assertNotStarted(admin, [v]);
       const from = String(v.target_date);
       if (action.date === from) return { ok: true };
+      /*
+        A visit with a time and crew moves from its own Crew & time (3 Dec
+        2026): this move changed only the target day, so the visit kept its
+        old time, crew and FSM appointment on the other day. There the crew,
+        lead time and entry hours are checked and the booking moves with it.
+      */
+      /* Read on its own: in VISIT_COLUMNS it would switch on mapVisit's board fields. */
+      const { data: slot } = await admin.from("amc_visits").select("scheduled_start").eq("id", action.visitId).maybeSingle<Row>();
+      if (str(slot?.scheduled_start)) {
+        throw new ContractError(`Visit ${String(v.visit_no)} has a time and crew: change its day from the visit's Crew & time, where the crew is checked for the new day.`, 409);
+      }
       const move = classifyMove({ windowStart: String(v.window_start), windowEnd: String(v.window_end) }, action.date, confirmed);
       if (move.needsReason && !action.reason) {
         throw new ContractError("That date is outside the visit's service window: say why it is rescheduled.", 400);
@@ -687,6 +698,7 @@ async function runPpmAction(admin: Admin, contractId: string, action: PpmAction,
           target_date: action.date,
           window_start: window.windowStart,
           window_end: window.windowEnd,
+          ...confirmationAfterNewDay(v, reschedule ? "rescheduled" : null),
           ...(reschedule
             ? { original_target_date: str(v.original_target_date) ?? from, reschedule_count: Number(v.reschedule_count ?? 0) + 1, status: "rescheduled", status_reason: action.reason }
             : {}),

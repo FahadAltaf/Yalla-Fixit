@@ -52,7 +52,7 @@ export async function applyPendingMoves(
     } catch (e) {
       const message = e instanceof Error ? e.message : "";
       if (!isLeadTimeWarning(message)) throw e;
-      if (!(await askLeadTime(message))) throw new Error("Stopped: a visit inside the access notice was not moved.");
+      if (!(await askLeadTime(message))) throw new Error("Stopped: a visit with an access warning was not moved.");
       await send(visitId, date, true);
     }
     moved += 1;

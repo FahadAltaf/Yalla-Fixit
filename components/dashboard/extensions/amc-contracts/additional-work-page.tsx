@@ -327,11 +327,12 @@ export function AdditionalWorkPage({ id }: { id: string }) {
 /* Overview, as a call out's                                            */
 /* ------------------------------------------------------------------ */
 
+/* Tile words: one line each (3 Dec 2026). */
 const SHEET_STATE: Record<string, { label: string; tone: "good" | "review" | "progress" | "neutral" }> = {
   closed: { label: "Closed", tone: "good" },
-  submitted: { label: "Awaiting review", tone: "review" },
-  returned: { label: "Returned to the crew", tone: "review" },
-  draft: { label: "Being filled in", tone: "progress" },
+  submitted: { label: "In review", tone: "review" },
+  returned: { label: "Sent back", tone: "review" },
+  draft: { label: "In progress", tone: "progress" },
 };
 
 function WorkOverview({

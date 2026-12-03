@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Database, RefreshCw, Send } from "lucide-react";
+import { Database, Loader2, RefreshCw, Send } from "lucide-react";
 import { toast } from "sonner";
 
 import { SubmitButton } from "@/components/dashboard/shared/kaizen-states";
@@ -45,6 +45,13 @@ type SendResult = {
   completed?: boolean;
 };
 
+/* Something FSM should have that it does not: a closed job not completed there, or a scheduled one not booked. */
+const owedOf = (s: FsmJobState) => (s.done ? !s.fsm_completed_at : s.want === "book" ? !(s.fsm_appointment_name ?? s.fsm_appointment_id) : false);
+
+/* After a change on the page, FSM is written in the background (after the answer): look again this often, this many times. */
+const WAIT_MS = 3000;
+const WAIT_TRIES = 10;
+
 const SENT: Record<string, string> = {
   booked: "Booked in Zoho FSM",
   rescheduled: "Moved in Zoho FSM",
@@ -85,17 +92,42 @@ export function FsmWorkOrderBadge({ kind, id, refreshKey = 0 }: { kind: AmcJobKi
 export function FsmWorkOrderCard({ kind, id, refreshKey = 0 }: { kind: AmcJobKind; id: string; refreshKey?: number }) {
   const [state, setState] = useState<FsmJobState | null>(null);
   const [busy, setBusy] = useState(false);
+  /*
+    3 Dec 2026: closing (or booking) answers before FSM is written, so the
+    first read straight after said "Not completed in Zoho FSM yet" and
+    offered Send again while the send was still going. After a change on
+    the page (refreshKey moved), it says it is sending and looks again.
+  */
+  const [waiting, setWaiting] = useState(false);
   const url = `/api/amc-fsm-jobs/${kind}/${id}`;
 
   const load = useCallback(() => amcFresh(() => amcRequest<FsmJobState>(url)), [url]);
   useEffect(() => {
     let current = true;
-    load().then(
-      (s) => current && setState(s),
-      () => current && setState(null),
-    );
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let tries = 0;
+    const read = () =>
+      load().then(
+        (s) => {
+          if (!current) return;
+          setState(s);
+          const pending = refreshKey > 0 && Boolean(s?.migrated && s.enabled && !s.fsm_sync_error && owedOf(s)) && tries < WAIT_TRIES;
+          setWaiting(pending);
+          if (pending) {
+            tries += 1;
+            timer = setTimeout(read, WAIT_MS);
+          }
+        },
+        () => {
+          if (!current) return;
+          setState(null);
+          setWaiting(false);
+        },
+      );
+    void read();
     return () => {
       current = false;
+      if (timer) clearTimeout(timer);
     };
   }, [load, refreshKey]);
 
@@ -103,8 +135,7 @@ export function FsmWorkOrderCard({ kind, id, refreshKey = 0 }: { kind: AmcJobKin
   const workOrder = state.fsm_work_order_name ?? state.fsm_work_order_id ?? null;
   const appointment = state.fsm_appointment_name ?? state.fsm_appointment_id ?? null;
   const completed = Boolean(state.fsm_completed_at);
-  /* Something FSM should have that it does not: a closed job not completed there, or a scheduled one not booked. */
-  const owed = state.done ? !completed : state.want === "book" ? !appointment : false;
+  const owed = owedOf(state);
   if (!workOrder && !(state.enabled && owed)) return null;
 
   const send = async () => {
@@ -136,6 +167,16 @@ export function FsmWorkOrderCard({ kind, id, refreshKey = 0 }: { kind: AmcJobKin
     </SubmitButton>
   ) : null;
 
+  if (waiting && owed && !state.fsm_sync_error) {
+    return (
+      <div className="bg-muted/30 text-muted-foreground flex items-center gap-2 rounded-lg border px-3 py-2.5 text-sm" role="status">
+        <Loader2 className="size-4 animate-spin" />
+        {state.done ? "Completing in Zoho FSM…" : "Booking in Zoho FSM…"}
+        {workOrder ? <span className="tabular-nums">({workOrder})</span> : null}
+      </div>
+    );
+  }
+
   if (state.fsm_sync_error || (owed && state.enabled)) {
     const title = state.fsm_sync_error
       ? "Zoho FSM did not take the last change"
@@ -147,7 +188,7 @@ export function FsmWorkOrderCard({ kind, id, refreshKey = 0 }: { kind: AmcJobKin
     const description =
       state.fsm_sync_error ??
       (state.done
-        ? "The closed job is completed in FSM, Non Billable when covered."
+        ? "The closed job is completed in FSM: covered work at AED 0 and not chargeable, extra work priced."
         : "A job with a date and a crew is booked in FSM for that crew, so it is in their FSM app.");
     return (
       <Alert variant={state.fsm_sync_error ? "warning" : "default"}>

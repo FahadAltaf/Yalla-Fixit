@@ -98,6 +98,7 @@ import {
 } from "./proposal-sharing-panel";
 import {
   AMC_STATUS_LABELS,
+  AMC_STATUS_SHORT,
   isAmcSubmissionEditable,
   type AmcDocumentType,
   type AmcHistoryEvent,
@@ -987,7 +988,7 @@ export function SubmissionDetails({
         />
         <StatCard
           label="Stage"
-          value={AMC_STATUS_LABELS[submission.status] ?? submission.status}
+          value={AMC_STATUS_SHORT[submission.status] ?? AMC_STATUS_LABELS[submission.status] ?? submission.status}
           headline={submission.status === "awaiting_approval" && submission.approval_deciders?.progress && submission.approval_deciders.progress.of > 1 ? `Level ${submission.approval_deciders.progress.position} of ${submission.approval_deciders.progress.of}: ${submission.approval_deciders.levelName}` : stage.next}
           caption={`Updated ${timeAgo(submission.updated_at)}`}
           tone={stage.tone}

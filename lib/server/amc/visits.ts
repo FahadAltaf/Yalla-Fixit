@@ -17,6 +17,7 @@ import {
   defaultAccessStatus,
   effectiveAccess,
   fitFor,
+  confirmationAfterNewDay,
   requestedDateOf,
   requestedDayText,
   slotsOverlap,
@@ -220,7 +221,7 @@ const VISIT_COLUMNS =
   "scheduled_start, scheduled_end, technician_ids, lead_technician_id, headcount, assignment_note, client_confirmation, confirmed_at, confirmation_channel, confirmation_note, " +
   "access_status, access_document_id, access_valid_until, access_note, confirmation_due_notified_at, no_answer_notified_at, access_alert_sent_at, client_reminder_sent_at, " +
   "lines:amc_visit_lines!amc_visit_lines_visit_id_fkey(id, entitlement_id, service_id, service_label, status), " +
-  "contract:amc_contracts!amc_visits_contract_id_fkey(id, status, end_date, contract_number, proposal_number, customer_name, property_label, property_id, customer, property, ppm_confirmed_at, ppm_window_days, attempt_count, attempt_interval_days, attempt_channels, attempt_escalation_user_id, submission:amc_submissions!amc_contracts_submission_id_fkey(id, owner_id))";
+  "contract:amc_contracts!amc_visits_contract_id_fkey(id, status, start_date, end_date, contract_number, proposal_number, customer_name, property_label, property_id, customer, property, ppm_confirmed_at, ppm_window_days, attempt_count, attempt_interval_days, attempt_channels, attempt_escalation_user_id, submission:amc_submissions!amc_contracts_submission_id_fkey(id, owner_id))";
 
 interface VisitContext {
   visit: Row;
@@ -1075,6 +1076,7 @@ function dateChange(ctx: VisitContext, date: string, reason: string | null, conf
       target_date: date,
       window_start: window.windowStart,
       window_end: window.windowEnd,
+      ...confirmationAfterNewDay(v, reschedule ? "rescheduled" : null),
       ...(reschedule
         ? { original_target_date: str(v.original_target_date) ?? from, reschedule_count: Number(v.reschedule_count ?? 0) + 1, status: "rescheduled", status_reason: reason }
         : {}),
@@ -1192,7 +1194,7 @@ async function runBoardAction(
       if (!same && suggestion.suggested.technicianIds.length && !action.overrideReason) {
         throw new ContractError("You chose a different crew from the one suggested: say why.", 400);
       }
-      const insideLeadTime = await checkLeadTime(admin, str(ctx.contract.property_id), action.date, { acknowledged: action.insideLeadTime, accessReady: accessReady(ctx, action.date) });
+      const insideLeadTime = await checkLeadTime(admin, str(ctx.contract.property_id), action.date, { acknowledged: action.insideLeadTime, accessReady: accessReady(ctx, action.date), slot });
       const dated = dateChange(ctx, action.date, action.reason, config);
       const { error } = await admin
         .from("amc_visits")
@@ -1236,10 +1238,21 @@ async function runBoardAction(
           const problems = assignmentProblems(await crewFits(admin, ctx, crew, slot, action.date));
           if (problems.length) throw new ContractError(`Visit ${String(ctx.visit.visit_no)} cannot move there: ${problems.join("; ")}.`, 409);
         }
-        /* A new time on the same day asks nothing again: only a new day is checked. */
+        /*
+          A new time on the same day asks nothing again about the lead time:
+          only a new day is checked. A new time is still checked against the
+          property's entry hours (3 Dec 2026).
+        */
         const currentDay = placed ? dubaiDate(placed) : String(ctx.visit.target_date);
+        const newTime = Boolean(slot && placed && slot.start !== new Date(Date.parse(placed)).toISOString());
         const insideLeadTime =
-          action.date === currentDay ? null : await checkLeadTime(admin, str(ctx.contract.property_id), action.date, { acknowledged: action.insideLeadTime, accessReady: accessReady(ctx, action.date) });
+          action.date === currentDay && !newTime
+            ? null
+            : await checkLeadTime(admin, str(ctx.contract.property_id), action.date, {
+                acknowledged: action.insideLeadTime,
+                accessReady: action.date === currentDay || accessReady(ctx, action.date),
+                slot: slot && placed ? slot : null,
+              });
         if (insideLeadTime) {
           await recordAmcAudit(admin, {
             entityType: "contract",
@@ -1323,6 +1336,8 @@ export interface VisitDetail extends BoardVisit {
   propertyId: string | null;
   /** The contract's status: a visit starts only on an active contract. */
   contractStatus: string;
+  /** The day the contract's coverage starts (YYYY-MM-DD): a visit starts from then (3 Dec 2026). */
+  contractStartDate: string | null;
   lines: VisitContext["lines"];
   need: { trades: Trade[]; durationMinutes: number; headcount: number; accessTypes: string[] };
   /* Every access rule of the property (gate pass, permit, lift, keys...), not only the clearances. */
@@ -1399,6 +1414,7 @@ export async function visitDetail(admin: Admin, visitId: string, config: AmcConf
     accessDocumentId: str(v.access_document_id),
     propertyId: str(ctx.contract.property_id),
     contractStatus: String(ctx.contract.status ?? ""),
+    contractStartDate: str(ctx.contract.start_date),
     lines: ctx.lines,
     need: { trades: ctx.need.trades, durationMinutes: ctx.durationMinutes, headcount: ctx.headcount, accessTypes: ctx.need.accessTypes },
     accessRules: ctx.accessRules,
@@ -1500,6 +1516,8 @@ export async function performVisitAction(
         2026, the user): its channels, how many, and the days between them.
       */
       const rule = ruleOf(ctx.contract, config);
+      /* A confirmed visit is not asked again (3 Dec 2026); a new date sets it back to pending first. */
+      if (v.client_confirmation === "confirmed") throw new ContractError("The client already confirmed this visit.", 409);
       const requestChannels = rule.attemptChannels.filter((c) => c === "whatsapp" || c === "email");
       if (requestChannels.length && !requestChannels.includes(action.channel)) {
         throw new ContractError(`This contract's requests go by ${requestChannels.join(", ")}: change its schedule rules to use ${action.channel}.`, 400);
@@ -1638,13 +1656,18 @@ export async function performVisitAction(
       const problems = startProblems({
         status: String(v.status),
         contractActive: ctx.contract.status === "active",
+        coverageStart: str(ctx.contract.start_date),
+        today: todayInDubai(),
         technicianIds: strings(v.technician_ids),
         scheduledStart: str(v.scheduled_start),
         scheduledEnd: str(v.scheduled_end),
         clientConfirmation: str(v.client_confirmation),
         accessStatus: access.status,
+        accessRules: ctx.accessRules,
       });
-      if (problems.length) throw new ContractError(`Before starting the visit: ${problems.map((p) => p.text.replace(/\.$/, "").toLowerCase()).join("; ")}.`, 400);
+      /* Only the first letter lowered: "Sun, Mon" and "Fri 04/12" keep their capitals. */
+      const lower = (t: string) => t.charAt(0).toLowerCase() + t.slice(1).replace(/\.$/, "");
+      if (problems.length) throw new ContractError(`Before starting the visit: ${problems.map((p) => lower(p.text)).join("; ")}.`, 400);
       /*
         Stamped by the office (18 Nov 2026), the status left as it is: the
         visit is in progress once the crew records their arrival on the

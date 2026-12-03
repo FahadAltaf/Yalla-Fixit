@@ -20,7 +20,7 @@ import { fsmClientWritesReady } from "@/lib/server/snagging/fsm-clients";
 import { blueprintTransition } from "@/lib/server/snagging/fsm-job-sync";
 import { convertEstimate, estimateAddress, quotationAddress, serviceLineItems, serviceTaxes } from "@/lib/server/snagging/fsm-quotation-sync";
 import { createFsmAppointment, updateFsmAppointment } from "@/lib/server/zoho/appointments";
-import { fsmFetch, fsmGetRecord, getFsmAccessToken, type FsmResult } from "@/lib/server/zoho/fsm-client";
+import { fsmFetch, fsmGetRecord, getFsmAccessToken, toFsmDateTime, type FsmResult } from "@/lib/server/zoho/fsm-client";
 import { fsmMessage } from "@/lib/server/zoho/fsm-contacts";
 
 /*
@@ -40,7 +40,7 @@ import { fsmMessage } from "@/lib/server/zoho/fsm-contacts";
   dispatch, start, complete). A job never booked gets both then.
 
   - The client is the contract's FSM client (put there on signing).
-  - Covered work: its services at no charge, Billing Status Non Billable.
+  - Covered work: its services at no charge (AED 0, Chargeable unticked; FSM keeps Billing Status itself).
   - Chargeable work: the approved quotation's lines and prices, linked to
     its FSM estimate (marked converted), Chargeable ticked.
 
@@ -443,11 +443,44 @@ async function completeThroughAppointment(admin: Admin, token: string, kind: Amc
     last = await blueprintTransition(token, "Service_Appointments", appointmentId, pattern, data, label);
     if (!last.done && !/offers no/i.test(String(last.reason ?? ""))) break;
   }
+  await logCrewTimes(admin, token, kind, id, appointmentId);
   if (COMPLETED.test(String((await readWorkOrder(token, workOrderId))?.Status ?? ""))) return { done: true };
   /* Lines added at completion (a chargeable job's prices) are on no appointment: the work order is completed itself. */
   const forced = await blueprintTransition(token, "Work_Orders", workOrderId, /^complete/i, { $force_complete: true, Notes: `${job.facts.ref} completed in the portal (YFI app).` });
   if (COMPLETED.test(String((await readWorkOrder(token, workOrderId))?.Status ?? ""))) return { done: true };
   return { done: false, reason: forced.reason ?? last.reason ?? "FSM did not complete it" };
+}
+
+const SHEET_OWNER: Record<AmcJobKind, string> = { ppm: "visit_id", call_out: "call_out_id", additional_work: "additional_work_id" };
+
+/**
+ * The crew's real times on FSM. Starting and completing the appointment from
+ * the portal makes FSM log a time sheet per technician that lasts a few
+ * seconds (the moment the job is closed), and the appointment's actual times
+ * follow it. Finance and Reports count technician hours from those, so a
+ * job closed in the portal counted as nothing (WO4202, 3 Dec 2026). The time
+ * sheets take the arrival and completion from the job sheet; FSM then moves
+ * the appointment's actual times to match. A completed appointment's actual
+ * times cannot be changed directly (FSM answers "record updated" and keeps
+ * them).
+ */
+async function logCrewTimes(admin: Admin, token: string, kind: AmcJobKind, id: string, appointmentId: string): Promise<void> {
+  try {
+    const { data: sheet } = await admin.from("amc_visit_job_sheets").select("arrived_at, completed_at").eq(SHEET_OWNER[kind], id).maybeSingle<Row>();
+    const start = str(sheet?.arrived_at);
+    const end = str(sheet?.completed_at);
+    if (!start || !end || !(Date.parse(end) > Date.parse(start))) return;
+    const res = await fsmFetch(token, `/Service_Appointments/${encodeURIComponent(appointmentId)}/Time_Sheets`);
+    const sheets = res.ok ? ((res.json?.data ?? []) as Row[]) : [];
+    const want = { Start_Date_Time: toFsmDateTime(start), End_Date_Time: toFsmDateTime(end) };
+    const stale = sheets.filter((t) => t.id && (Date.parse(String(t.Start_Date_Time)) !== Date.parse(want.Start_Date_Time) || Date.parse(String(t.End_Date_Time)) !== Date.parse(want.End_Date_Time)));
+    if (!stale.length) return;
+    /* By id in the body: FSM refuses a PUT to /Time_Sheets/{id} (INVALID_REQUEST_METHOD). */
+    const put = await fsmFetch(token, "/Time_Sheets", { method: "PUT", body: JSON.stringify({ data: stale.map((t) => ({ id: String(t.id), ...want })) }) }, { retry: false });
+    if (!put.ok) console.warn(`[amc:fsm] ${kind} ${id}: the crew's times were not put on FSM's time sheets: ${fsmMessage(put.json, put.status)}`);
+  } catch (e) {
+    console.warn(`[amc:fsm] ${kind} ${id}: the crew's times were not put on FSM's time sheets:`, e instanceof Error ? e.message : e);
+  }
 }
 
 function appointmentSummary(job: Job): string {

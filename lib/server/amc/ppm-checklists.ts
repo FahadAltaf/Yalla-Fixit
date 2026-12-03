@@ -46,11 +46,18 @@ function fail(error: { code?: string; message: string }): ContractError {
   return new ContractError(error.message, 500);
 }
 
-/** The services a checklist can be kept for: those with planned visits (a number a year, or weekly). */
+/*
+  The services a checklist can be kept for: every one that gets planned
+  visits. "fixed" (a set number a year, such as Y-strainer or coil cleaning)
+  is planned like "ppm" (schedulableLines in ppm.ts); it was left out, so
+  those visits could never have a checklist (3 Dec 2026).
+*/
+const CHECKLIST_FREQUENCIES = new Set(["ppm", "fixed", "weekly"]);
+
 export async function checklistServices(admin: Admin): Promise<Array<{ id: string; label: string; enabled: boolean }>> {
   const settings = await readAmcSettings(admin);
   return settings.services
-    .filter((s) => s.frequencyType === "ppm" || s.frequencyType === "weekly")
+    .filter((s) => CHECKLIST_FREQUENCIES.has(s.frequencyType))
     .map((s) => ({ id: s.id, label: s.label, enabled: s.enabled !== false }));
 }
 

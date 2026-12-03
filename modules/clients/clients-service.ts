@@ -58,6 +58,8 @@ export type ClientForEdit = {
   canEditContact: boolean;
   canEditAmc: boolean;
   savedInFsm: boolean;
+  /** The portal can write to Zoho FSM: a client it does not have can be created there (3 Dec 2026). */
+  fsmWritable?: boolean;
 };
 
 export type ClientContactInput = {
@@ -91,6 +93,13 @@ export const clientsService = {
     return executeRESTBackend<{ client: { id: string; name: string }; existed: boolean }>("/api/clients", {
       method: "POST",
       body: input as unknown as Record<string, unknown>,
+    });
+  },
+  /** A client only the portal has, created in Zoho FSM (or linked to the FSM contact with the same email). */
+  putInFsm(id: string) {
+    return executeRESTBackend<{ ok: true; state: "already" | "linked" | "created"; fsmContactId: string }>(`/api/clients/${id}`, {
+      method: "POST",
+      body: { action: "put_in_fsm" },
     });
   },
   update(id: string, input: ClientContactInput & { amc?: Partial<ClientAmcFields> | null }) {

@@ -138,12 +138,12 @@ export function PhoneInput({
         }}
         className="w-full"
         inputClassName={cn(
-          "!h-9 !w-full !rounded-r-[12px] !border-input !bg-transparent !text-sm",
+          "!h-8 !w-full !rounded-r-[12px] !border-input !bg-transparent !text-sm",
           "!text-foreground placeholder:!text-muted-foreground",
           "focus-visible:!ring-ring focus-visible:!ring-[3px]",
         )}
         countrySelectorStyleProps={{
-          buttonClassName: "!h-9 !rounded-l-[12px] !border-input !bg-transparent px-2",
+          buttonClassName: "!h-8 !rounded-l-[12px] !border-input !bg-transparent px-2",
           dropdownStyleProps: {
             className: "!z-50 !rounded-[12px] !border !border-border !py-1",
             style: dropdownStyle,

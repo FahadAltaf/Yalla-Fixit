@@ -368,8 +368,8 @@ export function SendDialog({
               ? channel === "whatsapp"
                 ? "Open WhatsApp to send the message as it is, or copy it."
                 : hasLink
-                  ? "Copied to your clipboard. Paste it in any chat with the client."
-                  : "Copied to your clipboard. Paste it in any chat with the client."
+                  ? "Paste it in any chat with the client. Copy it from here if the clipboard did not take it."
+                  : "Paste it in any chat with the client. Copy it from here if the clipboard did not take it."
               : (description ?? `Send ${what} to the client.`)}
           </DialogDescription>
         </DialogHeader>
@@ -420,7 +420,7 @@ export function SendResultDialog({
         <DialogHeader>
           <DialogTitle>{sent?.channel === "whatsapp" ? "Send it on WhatsApp" : hasLink ? "The link is ready" : "The message is ready"}</DialogTitle>
           <DialogDescription>
-            {sent?.channel === "whatsapp" ? "Open WhatsApp to send the message as it is, or copy it." : "Copied to your clipboard. Paste it in any chat with the client."}
+            {sent?.channel === "whatsapp" ? "Open WhatsApp to send the message as it is, or copy it." : "Paste it in any chat with the client. Copy it from here if the clipboard did not take it."}
           </DialogDescription>
         </DialogHeader>
         {sent ? <SendResultView channel={sent.channel} result={sent.result} download={download} /> : null}

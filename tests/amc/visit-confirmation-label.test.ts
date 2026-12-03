@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { confirmationLabel } from "@/lib/amc/visits";
+import { confirmationLabel, confirmationShortLabel } from "@/lib/amc/visits";
 
 /* 27 Nov 2026: a client who asked for another date on the link left the visit reading "Awaiting the client". */
 test("a visit whose client last asked for another date says so; other states read as before", () => {
@@ -16,4 +16,13 @@ test("a visit whose client last asked for another date says so; other states rea
   );
   assert.equal(confirmationLabel("confirmed", [{ outcome: "reschedule_requested", attemptedAt: at(2) }]), "Confirmed by the client");
   assert.equal(confirmationLabel("no_answer", []), "No answer after the attempts");
+});
+
+/* 3 Dec 2026: a stat tile has room for one line; the short words stay under 15 characters. */
+test("the tile words are short and follow the same states", () => {
+  const at = (minute: number) => `2026-11-27T06:${String(minute).padStart(2, "0")}:00Z`;
+  const cases: Array<[string | null, string]> = [[null, "Not asked"], ["pending", "Awaiting"], ["confirmed", "Confirmed"], ["declined", "Declined"], ["no_answer", "No answer"]];
+  for (const [state, want] of cases) assert.equal(confirmationShortLabel(state, []), want);
+  assert.equal(confirmationShortLabel("pending", [{ outcome: "reschedule_requested", attemptedAt: at(2) }]), "New date asked");
+  for (const [state] of cases) assert.ok(confirmationShortLabel(state, []).length <= 14);
 });

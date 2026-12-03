@@ -885,7 +885,8 @@ export async function performCallOutAction(admin: Admin, id: string, action: Cal
         throw new ContractError("This is not the suggested crew: say why it was chosen instead.", 400);
       }
       /* DEV-493: inside the property's access lead time only when the user says to book anyway. */
-      await checkFieldLeadTime(admin, { kind: "call_out", id, contractId: String(row.contract_id), day: action.date, acknowledged: action.insideLeadTime }, actor);
+      /* 3 Dec 2026: and against the property's entry days or hours. */
+      await checkFieldLeadTime(admin, { kind: "call_out", id, contractId: String(row.contract_id), day: action.date, acknowledged: action.insideLeadTime, slot }, actor);
       await setStatus(admin, row, "scheduled", {
         scheduled_start: slot.start,
         scheduled_end: slot.end,

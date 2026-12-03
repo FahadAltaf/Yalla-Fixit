@@ -19,7 +19,7 @@ import { CALL_OUT_PRIORITY_LABELS, canMoveCallOut } from "@/lib/amc/call-outs";
 import { PLANNABLE_STATUSES } from "@/lib/amc/ppm";
 import { FIELD_VISIT_KIND_LABELS, FIELD_VISIT_STAGE_LABELS, fieldVisitHref, type FieldVisitStage } from "@/lib/amc/field-visits";
 import { amcRefresh } from "@/lib/amc/http-cache";
-import { ACCESS_STATUS_LABELS, confirmationLabel, openDateRequest, requestedDayText } from "@/lib/amc/visits";
+import { ACCESS_STATUS_LABELS, accessWindowProblem, confirmationShortLabel, openDateRequest, requestedDayText } from "@/lib/amc/visits";
 import { cn } from "@/lib/utils";
 import { callOutsService } from "@/modules/amc-contracts/call-outs-service";
 import { fieldVisitsService, type FieldVisitHistoryItem, type FieldVisitRow } from "@/modules/amc-contracts/field-visits-service";
@@ -577,6 +577,8 @@ function PpmOverview({ v, data, onTab }: { v: FieldVisitRow; data: Loaded<PpmDat
   /* The tiles and the details as they will be drawn (27 Nov 2026). */
   if (!d) return <OverviewSkeleton />;
   const confirmed = d.clientConfirmation === "confirmed";
+  /* A visit day or hours the property does not let the crew in (3 Dec 2026), while the visit is still to be done. */
+  const outsideAccess = PLANNABLE_STATUSES.includes(d.status) ? accessWindowProblem(d.accessRules, d.scheduledStart, d.scheduledEnd) : null;
   const lead = v.crew.find((c) => c.lead) ?? v.crew[0];
   const dateRequest = openDateRequest(d.attempts, d.scheduledStart ? slotDate(d.scheduledStart) : null);
   return (
@@ -603,7 +605,7 @@ function PpmOverview({ v, data, onTab }: { v: FieldVisitRow; data: Loaded<PpmDat
         />
         <StatCard
           label="Client"
-          value={confirmationLabel(d.clientConfirmation, d.attempts)}
+          value={confirmationShortLabel(d.clientConfirmation, d.attempts)}
           headline={
             dateRequest
               ? dateRequest.date
@@ -621,9 +623,17 @@ function PpmOverview({ v, data, onTab }: { v: FieldVisitRow; data: Loaded<PpmDat
         <StatCard
           label="Access"
           value={d.accessStatus ? ACCESS_STATUS_LABELS[d.accessStatus] : "Not set"}
-          headline={d.accessValidUntil ? `Valid until ${formatContractDate(d.accessValidUntil)}` : d.accessRules.length ? `${d.accessRules.length} property ${d.accessRules.length === 1 ? "rule" : "rules"}` : "No property rules"}
+          headline={
+            outsideAccess
+              ? "Outside the property's entry days or hours"
+              : d.accessValidUntil
+                ? `Valid until ${formatContractDate(d.accessValidUntil)}`
+                : d.accessRules.length
+                  ? `${d.accessRules.length} property ${d.accessRules.length === 1 ? "rule" : "rules"}`
+                  : "No property rules"
+          }
           caption={d.accessDocumentId ? "Pass on file" : "No pass on file"}
-          tone={d.accessStatus === "approved" || d.accessStatus === "not_required" ? "good" : d.accessStatus === "rejected" || d.accessStatus === "expired" ? "bad" : "review"}
+          tone={outsideAccess ? "bad" : d.accessStatus === "approved" || d.accessStatus === "not_required" ? "good" : d.accessStatus === "rejected" || d.accessStatus === "expired" ? "bad" : "review"}
           onSelect={() => onTab("access")}
           selectLabel="Open the access"
         />

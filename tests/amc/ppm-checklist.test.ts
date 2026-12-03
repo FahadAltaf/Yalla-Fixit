@@ -123,6 +123,21 @@ test("a pasted list: one item per line, groups, bullets and blanks dropped", () 
   ]);
 });
 
+test("a pasted list: a number or letter after the group is dropped too, a dotted word is kept", () => {
+  assert.deepEqual(parseChecklistPaste("Strainer | 1. Isolate the valves\nStrainer\t2) Open the strainer\nb. Clean the mesh\ne.g. check the gauge"), [
+    { label: "Isolate the valves", category: "Strainer" },
+    { label: "Open the strainer", category: "Strainer" },
+    { label: "Clean the mesh", category: null },
+    { label: "e.g. check the gauge", category: null },
+  ]);
+});
+
+test("fixed-frequency services (planned like PPM) get a checklist", () => {
+  const src = read("lib/server/amc/ppm-checklists.ts");
+  assert.match(src, /const CHECKLIST_FREQUENCIES = new Set\(\["ppm", "fixed", "weekly"\]\)/);
+  assert.match(src, /CHECKLIST_FREQUENCIES\.has\(s\.frequencyType\)/);
+});
+
 test("moving an item swaps it with its neighbour among its service's active items", () => {
   const list = [item(1, "ac", "A", { sortOrder: 0 }), item(2, "ac", "B", { sortOrder: 1 }), item(3, "ac", "C", { sortOrder: 2 }), item(4, "plumbing", "P", { sortOrder: 0 })];
   assert.deepEqual(movedOrder(list, ID(2), "up"), [

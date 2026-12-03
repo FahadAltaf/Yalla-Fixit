@@ -276,7 +276,7 @@ export default function MoveEntriesDialog({
         {leadTimeSkipped.length > 0 && (
           <div className="border-warning/40 bg-warning/5 grid gap-2 rounded-lg border px-3 py-2.5 text-sm">
             <p>
-              {leadTimeSkipped.length === 1 ? "One AMC job falls" : `${leadTimeSkipped.length} AMC jobs fall`} inside the property&apos;s access lead time. Book anyway once the pass is arranged; it is recorded in the history.
+              {leadTimeSkipped.length === 1 ? "One AMC job falls" : `${leadTimeSkipped.length} AMC jobs fall`} inside the property&apos;s access lead time or outside its entry days or hours. Book anyway once access is arranged; it is recorded in the history.
             </p>
             <Button size="sm" variant="outline" className="justify-self-start" disabled={busy} onClick={() => run(leadTimeSkipped.map((r) => r.entryId), true)}>
               Book anyway

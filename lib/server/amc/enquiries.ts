@@ -768,7 +768,8 @@ export async function scheduleSiteVisit(
   /* Checked before anything is created, so a wrong approver books nothing. */
   if (input.approverId) await approverName(admin, input.approverId);
   /* DEV-493: inside the property's access lead time only when the user says to book anyway. */
-  const insideLeadTime = await checkLeadTime(admin, input.propertyId, todayInDubai(new Date(input.scheduledAt)), { acknowledged: input.insideLeadTime });
+  /* 3 Dec 2026: and the visit time against the property's entry days and hours (a site visit has a start, no end). */
+  const insideLeadTime = await checkLeadTime(admin, input.propertyId, todayInDubai(new Date(input.scheduledAt)), { acknowledged: input.insideLeadTime, slot: { start: input.scheduledAt }, what: "site visit" });
 
   const assessment = await createAssessment(admin, { customerId: current.customer.id, propertyId: input.propertyId, assessorName }, actor);
   const { error } = await admin
@@ -857,7 +858,8 @@ export async function bookSiteVisit(admin: Admin, input: BookSiteVisitInput, act
   const property = await propertyOfCustomer(admin, input.propertyId, input.customerId);
   const assessorName = await personName(admin, input.assessorId);
   if (input.approverId) await approverName(admin, input.approverId);
-  const insideLeadTime = await checkLeadTime(admin, input.propertyId, todayInDubai(new Date(input.scheduledAt)), { acknowledged: input.insideLeadTime });
+  /* 3 Dec 2026: and the visit time against the property's entry days and hours (a site visit has a start, no end). */
+  const insideLeadTime = await checkLeadTime(admin, input.propertyId, todayInDubai(new Date(input.scheduledAt)), { acknowledged: input.insideLeadTime, slot: { start: input.scheduledAt }, what: "site visit" });
   const assessment = await createAssessment(admin, { customerId: input.customerId, propertyId: input.propertyId, assessorName }, actor);
   const { error } = await admin
     .from("amc_assessments")

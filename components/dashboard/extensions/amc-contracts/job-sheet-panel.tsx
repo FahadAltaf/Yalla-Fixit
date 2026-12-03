@@ -824,6 +824,8 @@ function SheetStats({ data }: { data: JobSheetResponse }) {
   const flagged = checklist.filter((c) => c.result === "fault" || c.result === "attention").length;
   /* The contract's PPM checklist items not ticked yet (2 Dec 2026). */
   const open = checklist.filter((c) => c.result === null).length;
+  /* Not applicable is an answer, not a miss: left out of the count, as the phone counts it (3 Dec 2026). */
+  const notApplicable = checklist.filter((c) => c.result === "not_applicable").length;
   const before = photos.filter((p) => p.kind === "before").length;
   const after = photos.filter((p) => p.kind === "after").length;
   return (
@@ -843,8 +845,18 @@ function SheetStats({ data }: { data: JobSheetResponse }) {
       />
       <StatCard
         label="Checklist"
-        value={checklist.length ? `${ok} / ${checklist.length}` : "0"}
-        headline={!checklist.length ? "No checks yet" : flagged ? `${flagged} need attention` : open ? `${open} not ticked yet` : "All OK"}
+        value={checklist.length ? `${ok} / ${checklist.length - notApplicable}` : "0"}
+        headline={
+          !checklist.length
+            ? "No checks yet"
+            : flagged
+              ? `${flagged} need attention`
+              : open
+                ? `${open} not ticked yet`
+                : notApplicable
+                  ? `All OK · ${notApplicable} not applicable`
+                  : "All OK"
+        }
         tone={!checklist.length ? "neutral" : flagged ? "bad" : open ? "progress" : "good"}
       />
       <StatCard
@@ -1188,7 +1200,8 @@ function ChecklistSection({
             {data.checklist.map((c) => {
               const result = c.result && isCheckResult(c.result) ? c.result : null;
               /* The photos that prove a contract checklist item (2 Dec 2026): taken for it, on its line. */
-              const proof = c.contractItemId ? data.photos.filter((p) => p.contractItemId === c.contractItemId && (!p.lineId || !c.lineId || p.lineId === c.lineId)).length : 0;
+              const proofPhotos = c.contractItemId ? data.photos.filter((p) => p.contractItemId === c.contractItemId && (!p.lineId || !c.lineId || p.lineId === c.lineId)) : [];
+              const proof = proofPhotos.length;
               const photoMissing = c.photoRequired && result !== "not_applicable" && proof === 0;
               return (
                 <Row
@@ -1198,10 +1211,34 @@ function ChecklistSection({
                   subtitle={[c.category, assetLabel(c.assetId), c.note].filter(Boolean).join(" · ") || null}
                   trailing={
                     <div className="flex items-center gap-1.5">
-                      {proof || c.photoRequired ? (
+                      {/* The proof photos themselves on the row (3 Dec 2026, the user), each opening full size; a count past three. */}
+                      {proof ? (
+                        <div className="mr-1 flex items-center gap-1">
+                          {proofPhotos.slice(0, 3).map((p) =>
+                            p.url ? (
+                              <a
+                                key={p.id}
+                                href={p.url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                title={p.caption ? `${p.caption}: open the full photo` : "Open the full photo"}
+                                className="focus-visible:ring-ring block size-10 overflow-hidden rounded-md border transition-opacity hover:opacity-80 focus-visible:ring-2 focus-visible:outline-none"
+                              >
+                                {/* eslint-disable-next-line @next/next/no-img-element -- short-lived signed URL, not optimisable */}
+                                <img src={p.url} alt={p.caption ?? "Checklist photo"} className="size-full object-cover" loading="lazy" />
+                              </a>
+                            ) : (
+                              <span key={p.id} className="bg-muted text-muted-foreground flex size-10 items-center justify-center rounded-md border" title="Photo unavailable">
+                                <Camera className="size-3.5" aria-hidden />
+                              </span>
+                            ),
+                          )}
+                          {proof > 3 ? <span className="bg-muted text-muted-foreground flex size-10 items-center justify-center rounded-md border text-xs font-medium">+{proof - 3}</span> : null}
+                        </div>
+                      ) : c.photoRequired ? (
                         <Badge variant="secondary" className={`gap-1 border-0 font-medium ${photoMissing && result ? "bg-warning/10 text-warning" : "bg-mist text-ink-soft"}`}>
                           <Camera className="size-3" aria-hidden />
-                          {proof ? proof : photoMissing ? "No photo" : "Photo"}
+                          {photoMissing ? "No photo" : "Photo"}
                         </Badge>
                       ) : null}
                       <Badge variant="secondary" className={`border-0 font-medium ${result ? CHECK_TONE[result] : "bg-mist text-ink-soft"}`}>

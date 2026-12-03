@@ -519,6 +519,13 @@ export const AMC_STATUS_LABELS: Record<AmcSubmissionStatus, string> = {
   signed: "Signed",
 };
 
+/* The same in a word or two, for a stat tile with room for one line (3 Dec 2026). */
+export const AMC_STATUS_SHORT: Partial<Record<AmcSubmissionStatus, string>> = {
+  awaiting_approval: "For approval",
+  proposal_rejected: "Declined",
+  proposal_approved: "Accepted",
+};
+
 /*
   FR3.4 — "The owner can edit and resubmit while it is a draft or has been
   sent back. Once it is sent for review it is locked."

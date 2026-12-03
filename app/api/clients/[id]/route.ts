@@ -7,6 +7,7 @@ import { getCustomer, updateCustomer } from "@/lib/server/amc/business";
 import { recordLifecycleChange } from "@/lib/server/amc/client-profile";
 import { clientsErrorResponse, requireClientsAccess } from "@/lib/server/clients/gate";
 import { clientsWriteToFsm, readClient, saveClientContact } from "@/lib/server/clients/record";
+import { putClientInFsm } from "@/lib/server/snagging/fsm-clients";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -32,6 +33,9 @@ const amcFieldsSchema = z
  * PATCH Edit client, the one form for AMC and Snagging: the contact details
  *       go to Zoho FSM and the portal; AMC's fields (sent only by someone
  *       who may change them) to the client's AMC profile.
+ * POST  { action: "put_in_fsm" }: a client only the portal has, created in
+ *       Zoho FSM now (3 Dec 2026), or linked to the FSM contact with the
+ *       same email, rather than waiting for a signed contract.
  */
 export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
   const gate = await requireClientsAccess(req);
@@ -48,6 +52,8 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
       canEditAmc: amcCanEdit,
       /* Saved to Zoho FSM too, so FSM's required fields are required here. */
       savedInFsm: writesToFsm && Boolean(client.fsmContactId),
+      /* The portal can create a client in FSM (3 Dec 2026): Edit client offers it for one FSM does not have. */
+      fsmWritable: writesToFsm,
     });
   } catch (error) {
     return clientsErrorResponse(error, "Could not load the client");
@@ -102,5 +108,31 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
     return NextResponse.json({ client: await readClient(gate.admin, id, { withAmc: gate.access.amc }) });
   } catch (error) {
     return clientsErrorResponse(error, "Could not save the client");
+  }
+}
+
+const putInFsmSchema = z.object({ action: z.literal("put_in_fsm") }).strict();
+
+export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
+  const gate = await requireClientsAccess(req);
+  if (!gate.ok) return gate.response;
+  const { id } = await ctx.params;
+  if (!UUID.test(id)) return NextResponse.json({ error: "Client not found." }, { status: 404 });
+  const parsed = putInFsmSchema.safeParse(await req.json().catch(() => null));
+  if (!parsed.success) return NextResponse.json({ error: "Invalid request" }, { status: 400 });
+  try {
+    const client = await readClient(gate.admin, id, { withAmc: false });
+    if (!client) return NextResponse.json({ error: "Client not found." }, { status: 404 });
+    if (!gate.access.editViaSnagging && !(await gate.amcCanEdit(client.createdBy))) {
+      return NextResponse.json({ error: "You cannot change this client." }, { status: 403 });
+    }
+    const result = await putClientInFsm(gate.admin, id, gate.userId);
+    if (result.state === "already" || result.state === "linked" || result.state === "created") {
+      return NextResponse.json({ ok: true, state: result.state, fsmContactId: result.contactId });
+    }
+    const status = result.state === "not_found" ? 404 : result.state === "off" ? 503 : 409;
+    return NextResponse.json({ error: result.message, state: result.state }, { status });
+  } catch (error) {
+    return clientsErrorResponse(error, "Could not create the client in Zoho FSM");
   }
 }

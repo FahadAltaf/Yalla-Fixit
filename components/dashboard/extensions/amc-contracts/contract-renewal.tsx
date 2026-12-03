@@ -23,7 +23,7 @@ import {
 import { renewalsService, type ContractRenewalResponse } from "@/modules/amc-contracts/renewals-service";
 
 import { formatContractDate, formatDateTime } from "./contract-status";
-import { RENEWAL_OUTCOME_LABELS } from "@/lib/amc/renewal-outcomes";
+import { RENEWAL_OUTCOME_SHORT } from "@/lib/amc/renewal-outcomes";
 
 import { RecordOutcomeDialog, RenewalOutcomeBadge } from "./renewal-shared";
 
@@ -164,7 +164,7 @@ export function ContractRenewal({
             />
             <StatCard
               label="Outcome"
-              value={outcome ? (RENEWAL_OUTCOME_LABELS[outcome] ?? outcome) : "Not recorded"}
+              value={outcome ? (RENEWAL_OUTCOME_SHORT[outcome] ?? outcome) : "Not recorded"}
               headline={extra?.outcome?.renewal_outcome_at ? `Recorded ${formatDateTime(extra.outcome.renewal_outcome_at)}` : "Set when it renews or lapses"}
               tone={outcome === "renewed" || outcome === "renewed_revised_scope" ? "good" : outcome === "lapsed" || outcome === "not_renewed" ? "bad" : outcome === "under_negotiation" ? "progress" : "neutral"}
             />

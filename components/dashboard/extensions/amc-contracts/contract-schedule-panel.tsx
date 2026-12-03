@@ -394,7 +394,8 @@ export function ContractSchedulePanel({ contractId, schedule }: { contractId: st
                       editable={canEdit && isPlannable(v)}
                       canClub={clubCandidates(v).length > 0}
                       onOpen={() => openVisit(v.id)}
-                      onMove={() => openDialog("move", v)}
+                      /* A visit with a time moves from its own Crew & time, which checks the crew and moves the FSM booking (3 Dec 2026). */
+                      onMove={() => (v.scheduledStart ? router.push(`${visitPageHref(v.id)}?tab=crew`) : openDialog("move", v))}
                       onClub={() => openDialog("club", v)}
                       onSeparate={(line) => separate(v, line)}
                       onRemove={() => openDialog("remove", v)}
@@ -531,7 +532,7 @@ function VisitMenu({
   onSeparate,
   onRemove,
 }: {
-  visit: VisitRecord;
+  visit: VisitRecord & { scheduledStart?: string | null };
   /** The schedule changes; opening the visit is for everyone. */
   editable: boolean;
   canClub: boolean;
@@ -559,7 +560,7 @@ function VisitMenu({
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={onMove}>
               <CalendarDays className="size-4" />
-              Move date
+              {visit.scheduledStart ? "Change date and time" : "Move date"}
             </DropdownMenuItem>
             {canClub ? (
               <DropdownMenuItem onClick={onClub}>

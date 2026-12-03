@@ -8,11 +8,21 @@
 
 /** Starts the API's 409 message, so the screens know to ask "book anyway?". */
 export const LEAD_TIME_MARK = "Inside the access lead time";
+/**
+ * Starts the 409 for a booking on a day or at hours the property's rules
+ * do not let the crew in (3 Dec 2026). Asked "book anyway?" the same way:
+ * an arranged exception is the coordinator's call, and it is recorded.
+ */
+export const ACCESS_HOURS_MARK = "Outside the property's entry days or hours";
 
 export interface LeadTimeRule {
   accessType: string;
   issuer?: string | null;
   leadTimeDays: number | null;
+  /** 0 = Sunday; none = any day. */
+  permittedDays?: readonly (string | number)[];
+  permittedFrom?: string | null;
+  permittedTo?: string | null;
 }
 
 export interface LeadTimeShortfall {
@@ -47,7 +57,14 @@ export function leadTimeMessage(s: LeadTimeShortfall): string {
   return `${LEAD_TIME_MARK}: ${s.rule} needs ${s.leadTimeDays} day${s.leadTimeDays === 1 ? "" : "s"}' notice and this booking is ${notice}. The pass may not be ready.`;
 }
 
-export const isLeadTimeWarning = (message: string | null | undefined) => Boolean(message?.startsWith(LEAD_TIME_MARK));
+/** A warning the user may book past: inside the lead time, or outside the entry days or hours. */
+export const isLeadTimeWarning = (message: string | null | undefined) => Boolean(message?.startsWith(LEAD_TIME_MARK) || message?.startsWith(ACCESS_HOURS_MARK));
+
+/** Outside the entry days or hours only (no lead-time shortfall in it): the dialog names it so. */
+export const isAccessHoursWarning = (message: string | null | undefined) => Boolean(message?.startsWith(ACCESS_HOURS_MARK));
+
+/** The 409 for a booking outside the rules' days or hours. */
+export const accessHoursMessage = (problem: string) => `${ACCESS_HOURS_MARK}: ${problem}`;
 
 /** The most notice any of the rules needs: the access alert's distance for that property (0 = none). */
 export const longestLeadTime = (rules: LeadTimeRule[]) => rules.reduce((max, r) => Math.max(max, Number(r.leadTimeDays ?? 0)), 0);
