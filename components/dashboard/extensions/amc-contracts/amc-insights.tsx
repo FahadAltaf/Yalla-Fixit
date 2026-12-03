@@ -35,7 +35,7 @@ import { exportReport, type ReportBlock } from "@/lib/amc/report-export";
 import { toast } from "sonner";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
-import { formatCurrencyAED } from "@/utils/format-currency";
+import { formatCurrencyAED } from "@/lib/format-currency";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import Link from "next/link";

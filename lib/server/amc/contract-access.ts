@@ -30,6 +30,8 @@ export type ContractGate =
       admin: Awaited<ReturnType<typeof createAdminServerClient>>;
       userId: string;
       label: string | null;
+      /** The signed-in account's email (FSM mapping is open to named accounts only). */
+      email: string | null;
       /** AMC approver (Settings list or AMC Approve). */
       canApprove: boolean;
       /** The caller as lib/amc/access.ts rules need them. */
@@ -76,6 +78,7 @@ export async function requireContractAccess(): Promise<ContractGate> {
     admin,
     userId: access.profile.id,
     label: access.profile.full_name ?? access.profile.email ?? null,
+    email: access.profile.email ?? null,
     canApprove,
     actor,
     seesAll: seesAllContracts(actor),

@@ -16,7 +16,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useAuth } from "@/context/AuthContext";
-import { generateNameAvatar } from "@/utils/generateRandomAvatar";
+import { generateNameAvatar } from "@/lib/random-avatar";
 
 type Props = {
   trigger: ReactNode;

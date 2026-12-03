@@ -17,7 +17,7 @@ import {
 } from "docx";
 
 import yallaFixit from "@/public/yalla-fixit.png";
-import { formatCurrencyAED } from "@/utils/format-currency";
+import { formatCurrencyAED } from "@/lib/format-currency";
 
 import { loadPhoto, type Photo } from "../amc/amc-docx";
 import { lineDiscount, quotationDisplayNumber, quotationFigures } from "./quotation-figures";

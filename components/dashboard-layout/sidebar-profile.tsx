@@ -6,7 +6,7 @@ import ProfileDropdown from "@/components/shadcn-studio/blocks/dropdown-profile"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar";
 import { useAuth } from "@/context/AuthContext";
-import { generateNameAvatar } from "@/utils/generateRandomAvatar";
+import { generateNameAvatar } from "@/lib/random-avatar";
 
 /**
  * Who is signed in, at the foot of the sidebar.

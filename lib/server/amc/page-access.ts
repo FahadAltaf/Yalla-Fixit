@@ -1,3 +1,4 @@
+import { canSeeFsmMapping } from "@/lib/amc/fsm-mapping-access";
 import { hasResourceAction } from "@/lib/role-permissions";
 import { getAuthenticatedUserAccess } from "@/lib/server/user-access";
 import { ActionType, type ResourceType } from "@/types/types";
@@ -24,6 +25,16 @@ export async function canSeeAmcPage(resource: ResourceType): Promise<boolean> {
  * several (one visit, opened from the Visits list or a contract's Schedule
  * tab). The record itself is still checked by its route.
  */
+/** FSM mapping: the named accounts only (lib/amc/fsm-mapping-access.ts), not a role permission. */
+export async function canSeeFsmMappingPage(): Promise<boolean> {
+  try {
+    const { profile } = await getAuthenticatedUserAccess();
+    return Boolean(profile && profile.is_active !== false && canSeeFsmMapping(profile.email));
+  } catch {
+    return false;
+  }
+}
+
 export async function canSeeAnyAmcPage(resources: readonly ResourceType[]): Promise<boolean> {
   try {
     const { accessUser } = await getAuthenticatedUserAccess();

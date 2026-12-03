@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { BorderBeam } from '@/components/ui/border-beam'
 import Logo from '@/components/ui/logo'
-import AuthFullBackgroundShape from '@/assets/svg/auth-full-background-shape'
+import AuthFullBackgroundShape from '@/components/auth/auth-background-shape'
 
 function ErrorContent() {
   const searchParams = useSearchParams()

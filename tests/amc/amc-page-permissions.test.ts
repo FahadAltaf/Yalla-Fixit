@@ -62,3 +62,10 @@ test("a visit page opens for Visits, Site visits or Contracts, and its routes de
   const src = readFileSync(path.join(process.cwd(), "app/(dashboard)/extensions/amc-contracts/visits/[id]/page.tsx"), "utf8");
   assert.match(src, /canSeeAnyAmcPage\(\[ResourceType\.AMC_VISITS, ResourceType\.AMC_SITE_VISITS, ResourceType\.AMC_CONTRACTS\]\)/);
 });
+
+test("FSM mapping is not a permission any more: hidden on the Permissions screen, in no role template, and it does not open AMC", async () => {
+  const { HIDDEN_RESOURCES } = await import("@/components/dashboard/permissions/constants");
+  assert.ok(HIDDEN_RESOURCES.includes(ResourceType.AMC_FSM_MAPPING));
+  assert.doesNotMatch(readFileSync(path.join(process.cwd(), "lib/amc/role-templates.ts"), "utf8"), /AMC_FSM_MAPPING/);
+  assert.equal(canUseAmc(userWith([[ResourceType.AMC_FSM_MAPPING, ActionType.VIEW]])), false);
+});

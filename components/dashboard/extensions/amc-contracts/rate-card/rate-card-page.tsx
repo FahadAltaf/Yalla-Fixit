@@ -47,7 +47,7 @@ import { suggestedPackages } from "@/lib/amc/package-templates";
 import { cn } from "@/lib/utils";
 import { isFrequencyEditable } from "@/components/dashboard/extensions/amc/amc-constants";
 import { proposalRulesService, type RateCardResponse, type RateCardVersion } from "@/modules/amc-submissions";
-import { formatCurrencyAED } from "@/utils/format-currency";
+import { formatCurrencyAED } from "@/lib/format-currency";
 
 import { ConfigTableToolbar, LocalDataTable, RowActionsMenu } from "../config-table";
 import { useUrlTab } from "../profile/use-url-tab";

@@ -25,7 +25,7 @@ import {
   quotationDisplayNumber,
   quotationFigures,
 } from "@/components/dashboard/extensions/quotation-templates/quotation-figures";
-import { formatCurrencyAED } from "@/utils/format-currency";
+import { formatCurrencyAED } from "@/lib/format-currency";
 
 
 

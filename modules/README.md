@@ -1,43 +1,45 @@
-# Module-Based Architecture
+# modules
 
-This folder contains the application's core functionality organized by modules. Each module is a self-contained unit that encapsulates related functionality.
-
-## Structure
-
-Each module follows this general structure:
+The browser-side service layer: one folder per feature, each holding the
+functions that the pages and components call to talk to the portal's API
+routes (`app/api/**`). No React components live here.
 
 ```
-module-name/
-  ├── index.ts                 # Re-exports module functionality
-  ├── models/                  # TypeScript interfaces/types
-  ├── services/                # Business logic and API interactions
-  ├── components/              # React components (if applicable)
-  ├── hooks/                   # React hooks (if applicable)
-  └── utils/                   # Utility functions
+modules/
+  amc-contracts/     AMC contracts, visits, call outs, quotations, payments, ...
+  amc-platform/      AMC settings and platform data
+  amc-submissions/   AMC proposals
+  auth/              sign-in actions and auth calls
+  clients/           the shared Clients module (AMC + Snagging)
+  compliance/        manpower compliance
+  finance/           Finance (ready to invoice, queries)
+  permissions/       page permissions
+  reporting/         reporting platform
+  reports/           Reports pages
+  roles/             roles
+  scheduling/        scheduling board and attendance
+  settings/          organisation settings
+  snagging/          snagging jobs, quotations, catalogue
+  todos/             Todos
+  users/             users
 ```
 
-## Current Modules
+Import a module's service file directly, for example:
 
-- `auth` - Authentication functionality (signup, signin, signout)
-- `users` - User management (CRUD operations for users)
-
-## Usage
-
-Import modules from the main export:
-
-```typescript
-import { authService, usersService } from '@/modules';
+```ts
+import { clientsService } from "@/modules/clients/clients-service";
 ```
 
-Or import specific modules:
+Where the code goes:
 
-```typescript
-import { authService } from '@/modules/auth';
-import { usersService } from '@/modules/users';
-```
-
-## Adding New Modules
-
-1. Create a new directory with the module name
-2. Create an `index.ts` file that exports the module's functionality
-3. Add the module to the main `src/modules/index.ts` export file 
+| What | Folder |
+| --- | --- |
+| Pages and API routes | `app/` |
+| React components | `components/` |
+| Calls from the browser to the API | `modules/<feature>/` |
+| Server logic, shared rules and helpers | `lib/` (`lib/server/` for server only) |
+| React hooks / contexts | `hooks/`, `context/` |
+| Database changes | `supabase/migrations/` |
+| Tests | `tests/` |
+| Hand-run tools (never deployed) | `scripts/` |
+| Notes, plans, SQL for the user to run | `docs/` |

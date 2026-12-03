@@ -32,6 +32,7 @@ import {
   canViewAmcRateCard,
   canViewAmcVisits,
 } from "@/components/dashboard/extensions/amc/amc-constants";
+import { canSeeFsmMapping } from "@/lib/amc/fsm-mapping-access";
 import { clientsAccess } from "@/lib/clients/access";
 import { REPORTS_ENABLED } from "@/lib/reports/enabled";
 import { hasResourceAction, hasSharedListAction } from "@/lib/role-permissions";
@@ -378,7 +379,8 @@ export const baseSectionsItems: MenuItem[] = [
       {
         title: "FSM mapping",
         url: "/extensions/amc-contracts/fsm",
-        resource: ResourceType.AMC_FSM_MAPPING,
+        /* Named accounts only (3 Dec 2026, the user), whatever the role grants. */
+        canSee: (user: User) => canSeeFsmMapping(user.email),
         match: ["/extensions/amc-contracts/fsm-services"],
       },
       /*

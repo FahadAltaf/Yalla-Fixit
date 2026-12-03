@@ -6,7 +6,7 @@ import { ChevronLeftIcon } from "lucide-react";
 
 import { BorderBeam } from "@/components/ui/border-beam";
 
-import AuthFullBackgroundShape from "@/assets/svg/auth-full-background-shape";
+import AuthFullBackgroundShape from "@/components/auth/auth-background-shape";
 import Logo from "@/components/ui/logo";
 import ForgotPasswordForm from "./forgot-password-form";
 import { useRouter } from "next/navigation";

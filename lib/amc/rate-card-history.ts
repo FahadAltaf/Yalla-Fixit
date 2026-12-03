@@ -1,4 +1,4 @@
-import { formatCurrencyAED } from "@/utils/format-currency";
+import { formatCurrencyAED } from "@/lib/format-currency";
 
 import { MODEL_LABELS, RATE_BASIS_LABELS } from "./rate-card";
 

@@ -12,7 +12,7 @@ import {
   ThemeProviderWrapper,
 } from "@/context/theme-provider-wrapper";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { loadSignedInUser } from "@/utils/load-signed-in-user";
+import { loadSignedInUser } from "@/lib/load-signed-in-user";
 
 /**
  * Who is signed in, read on the server with the page.

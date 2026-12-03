@@ -280,8 +280,13 @@ const REPORT_PAGE_RESOURCES = [
   ResourceType.REPORTS_COMPLIANCE,
   ResourceType.COMPLIANCE_SELF,
 ];
-/* AMC pages not shown anywhere in AMC (23 Nov 2026): Technicians (skills are edited in Workforce → People). Grants already held stay. */
-const HIDDEN_AMC_RESOURCES = [ResourceType.AMC_TECHNICIANS];
+/*
+  AMC pages no role can be given (grants already held stay, unused):
+    * Technicians (23 Nov 2026): skills are edited in Workforce → People.
+    * FSM mapping (3 Dec 2026, the user): open to named accounts only
+      (lib/amc/fsm-mapping-access.ts), so a toggle here would do nothing.
+*/
+const HIDDEN_AMC_RESOURCES = [ResourceType.AMC_TECHNICIANS, ResourceType.AMC_FSM_MAPPING];
 export const HIDDEN_RESOURCES: ResourceType[] = [...(REPORTS_ENABLED ? [] : REPORT_PAGE_RESOURCES), ...HIDDEN_AMC_RESOURCES];
 
 export const getResourceDisplayName = (resource: ResourceType): string => {

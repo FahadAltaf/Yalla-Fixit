@@ -19,7 +19,9 @@ import { Textarea } from "@/components/ui/textarea";
 import DateTimeSelect from "@/components/ui/date-time-select";
 import { SectionCard } from "@/components/dashboard/shared/kaizen";
 import { ActionDialogContent, ErrorState, ListSkeleton, SubmitButton, useConfirm } from "@/components/dashboard/shared/kaizen-states";
+import { useAuth } from "@/context/AuthContext";
 import { formatQuantity } from "@/lib/amc/contracts";
+import { canSeeFsmMapping } from "@/lib/amc/fsm-mapping-access";
 import {
   amcContractsService,
   type ContractDetail,
@@ -81,6 +83,9 @@ export function ContractFsm({
   const [reviewing, setReviewing] = useState<Visit | null>(null);
   const [reviewOpen, setReviewOpen] = useState(false);
   const [unlinking, setUnlinking] = useState<string | null>(null);
+  /* The mapping page is open to named accounts only, so only they get the link to it. */
+  const { userProfile } = useAuth();
+  const showMappingLink = canSeeFsmMapping(userProfile?.email);
 
   const load = useCallback(async () => {
     setError(null);
@@ -198,9 +203,11 @@ export function ContractFsm({
               tone={s.mappings.total > 0 && s.mappings.mapped === s.mappings.total ? "good" : "warn"}
               hint={s.mappings.unmapped.length ? `Unmapped: ${s.mappings.unmapped.join(", ")}` : "Every counted service is mapped"}
               action={
-                <Button asChild size="sm" variant="link" className="h-auto p-0">
-                  <Link href="/extensions/amc-contracts/fsm?tab=services">Mapping</Link>
-                </Button>
+                showMappingLink ? (
+                  <Button asChild size="sm" variant="link" className="h-auto p-0">
+                    <Link href="/extensions/amc-contracts/fsm?tab=services">Mapping</Link>
+                  </Button>
+                ) : null
               }
             />
             <StatusItem

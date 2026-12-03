@@ -4,6 +4,7 @@ import { z } from "zod";
 import { contractErrorResponse, requireContractAccess, requireManagedContract } from "@/lib/server/amc/contract-access";
 import { syncContractSlot } from "@/lib/server/amc/fsm-contract-slot";
 import { fsmOverview, resendJobs, resyncProposalEstimate, testFsmConnection } from "@/lib/server/amc/fsm-overview";
+import { canSeeFsmMapping } from "@/lib/amc/fsm-mapping-access";
 import { ActionType, ResourceType } from "@/types/types";
 
 /*
@@ -35,7 +36,7 @@ const actionSchema = z.discriminatedUnion("action", [
 export async function GET() {
   const gate = await requireContractAccess();
   if (!gate.ok) return gate.response;
-  if (!gate.can(ResourceType.AMC_FSM_MAPPING, ActionType.VIEW)) return forbidden("Your role does not include AMC FSM mapping.");
+  if (!canSeeFsmMapping(gate.email)) return forbidden("FSM mapping is open to named accounts only.");
   try {
     return NextResponse.json(
       {
@@ -55,7 +56,7 @@ export async function POST(req: NextRequest) {
   if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Invalid request" }, { status: 400 });
   const gate = await requireContractAccess();
   if (!gate.ok) return gate.response;
-  if (!gate.can(ResourceType.AMC_FSM_MAPPING, ActionType.VIEW)) return forbidden("Your role does not include AMC FSM mapping.");
+  if (!canSeeFsmMapping(gate.email)) return forbidden("FSM mapping is open to named accounts only.");
   const actor = { id: gate.userId, label: gate.label };
   const action = parsed.data;
   try {

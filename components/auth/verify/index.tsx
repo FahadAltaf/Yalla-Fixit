@@ -7,7 +7,7 @@ import { resendVerificationEmail } from '@/modules/auth/services/auth-service'
 import { Button } from '@/components/ui/button'
 import { BorderBeam } from '@/components/ui/border-beam'
 import Logo from '@/components/ui/logo'
-import AuthFullBackgroundShape from '@/assets/svg/auth-full-background-shape'
+import AuthFullBackgroundShape from '@/components/auth/auth-background-shape'
 
 const VerifyEmail = () => {
   const [message, setMessage] = useState('Verifying your email...')

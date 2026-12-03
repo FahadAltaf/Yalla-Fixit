@@ -266,7 +266,7 @@ export const AMC_MODULE_RESOURCES = [
   ResourceType.AMC_SITE_VISITS,
   ResourceType.AMC_TECHNICIANS,
   ResourceType.AMC_REPORTS,
-  ResourceType.AMC_FSM_MAPPING,
+  /* Not FSM mapping: it opens for named accounts only, so it no longer opens the module (3 Dec 2026). */
   ResourceType.AMC_OPERATIONS_SETTINGS,
   ResourceType.AMC_CALL_OUTS,
   ResourceType.AMC_ADDITIONAL_WORKS,

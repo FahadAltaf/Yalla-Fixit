@@ -1,4 +1,4 @@
-import { formatCurrencyAED } from "@/utils/format-currency";
+import { formatCurrencyAED } from "@/lib/format-currency";
 import { QuotationData } from "./quotation-templates";
 
 function escapeHtml(text: string) {

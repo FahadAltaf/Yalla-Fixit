@@ -21,7 +21,7 @@ import {
   FitToWidth,
   type ClientFileFormat,
 } from "@/components/client-document/client-document-shell";
-import { formatCurrencyAED } from "@/utils/format-currency";
+import { formatCurrencyAED } from "@/lib/format-currency";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";

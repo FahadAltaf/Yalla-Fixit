@@ -31,7 +31,7 @@ import {
   type VersionReason,
 } from "@/lib/amc/proposal-rules";
 import { proposalRulesService, type ProposalVersion } from "@/modules/amc-submissions";
-import { formatCurrencyAED } from "@/utils/format-currency";
+import { formatCurrencyAED } from "@/lib/format-currency";
 
 import { getAmcSettingsDefaults } from "./amc-settings";
 import type { AmcSubmission } from "./amc-types";

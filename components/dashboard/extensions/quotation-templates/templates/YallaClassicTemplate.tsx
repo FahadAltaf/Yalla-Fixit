@@ -3,7 +3,7 @@ import { Children, type CSSProperties, type ReactNode } from "react";
 import { QuotationData, calculateTotals } from "../quotation-templates";
 import { inlineParts, parseScope, parseTerms } from "@/lib/snagging/quote-text";
 import yallaFixit from "@/public/yalla-fixit.png";
-import { formatCurrencyAED } from "@/utils/format-currency";
+import { formatCurrencyAED } from "@/lib/format-currency";
 
 interface Props {
   data: QuotationData;

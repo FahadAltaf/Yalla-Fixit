@@ -82,7 +82,7 @@ import {
   type CustomPlan,
   type PaymentPlan,
 } from "@/lib/amc/proposal-rules";
-import { formatCurrencyAED } from "@/utils/format-currency";
+import { formatCurrencyAED } from "@/lib/format-currency";
 import type { ProposalRules } from "@/modules/amc-submissions";
 import { TruncatedText } from "@/components/ui/truncated-text";
 

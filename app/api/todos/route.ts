@@ -399,7 +399,7 @@ export async function GET(req: NextRequest) {
       returned was serialised into one response.
 
       This bounds the RESPONSE only. The read above is still unbounded and
-      still pages in JavaScript -- see AUDIT_SCALABILITY.md A-7 for the
+      still pages in JavaScript -- see docs/audits/AUDIT_SCALABILITY.md A-7 for the
       query-side fix, which is a larger change.
     */
     const pageSize = Math.min(

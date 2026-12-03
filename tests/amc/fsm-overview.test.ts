@@ -5,6 +5,7 @@ import path from "node:path";
 
 import { estimateFsmState, fsmEventDetail, fsmEventLabel, fsmEventOutcome, jobFsmState, type JobFsmFacts } from "@/lib/amc/fsm-overview";
 import { scheduleKey } from "@/lib/amc/fsm-work-order";
+import { canSeeFsmMapping } from "@/lib/amc/fsm-mapping-access";
 
 /*
   2 Dec 2026 (the user): "create new menu fsm mapping in amc that will show
@@ -77,14 +78,17 @@ test("an estimate: refused, in FSM, or not there", () => {
   assert.equal(estimateFsmState({ estimateId: null, error: null }), "not_sent");
 });
 
-test("the page: on the AMC menu, gated by its permission, and the old address lands on its Services tab", () => {
+test("the page: on the AMC menu for the named accounts only, and the old address lands on its Services tab", () => {
   const menu = read("components/dashboard-layout/menu-items.tsx");
-  assert.match(menu, /title: "FSM mapping",\s*url: "\/extensions\/amc-contracts\/fsm",\s*resource: ResourceType\.AMC_FSM_MAPPING/);
-  assert.match(read("app/(dashboard)/extensions/amc-contracts/fsm/page.tsx"), /canSeeAmcPage\(ResourceType\.AMC_FSM_MAPPING\)/);
+  assert.match(menu, /title: "FSM mapping",\s*url: "\/extensions\/amc-contracts\/fsm",[\s\S]{0,120}canSee: \(user: User\) => canSeeFsmMapping\(user\.email\)/);
+  assert.match(read("app/(dashboard)/extensions/amc-contracts/fsm/page.tsx"), /canSeeFsmMappingPage\(\)/);
   assert.match(read("app/(dashboard)/extensions/amc-contracts/fsm-services/page.tsx"), /redirect\("\/extensions\/amc-contracts\/fsm\?tab=services"\)/);
+  /* The contract's "Mapping" link only for those who can open it. */
+  assert.match(read("components/dashboard/extensions/amc-contracts/contract-fsm.tsx"), /showMappingLink \?/);
 
   const route = read("app/api/amc-fsm/route.ts");
-  assert.match(route, /gate\.can\(ResourceType\.AMC_FSM_MAPPING, ActionType\.VIEW\)/);
+  assert.equal(route.match(/if \(!canSeeFsmMapping\(gate\.email\)\)/g)?.length, 2);
+  assert.equal(read("app/api/amc-contracts/fsm/services/route.ts").match(/if \(!canSeeFsmMapping\(gate\.email\)\)/g)?.length, 2);
   /* Writing a contract again needs the rights on that contract; sending every job again, an approver. */
   assert.match(route, /requireManagedContract\(gate, action\.contractId, "write"\)/);
   assert.match(route, /if \(!gate\.canApprove\) return forbidden\("Only AMC approvers can send every job again\."\)/);
@@ -94,4 +98,14 @@ test("the page: on the AMC menu, gated by its permission, and the old address la
   const overview = server.slice(server.indexOf("export async function fsmOverview"), server.indexOf("export async function testFsmConnection"));
   assert.doesNotMatch(overview, /fsmFetch|getFsmAccessToken/);
   assert.doesNotMatch(server, /select\("oauth_access_token/);
+});
+
+test("FSM mapping: the named account only, whatever the case or spacing of the email", () => {
+  assert.equal(canSeeFsmMapping("balochdanish2020@gmail.com"), true);
+  assert.equal(canSeeFsmMapping("  BalochDanish2020@Gmail.com "), true);
+  assert.equal(canSeeFsmMapping("balochdanish2020+2@gmail.com"), false);
+  assert.equal(canSeeFsmMapping("sami.f@tphgroup.me"), false);
+  assert.equal(canSeeFsmMapping(""), false);
+  assert.equal(canSeeFsmMapping(null), false);
+  assert.equal(canSeeFsmMapping(undefined), false);
 });

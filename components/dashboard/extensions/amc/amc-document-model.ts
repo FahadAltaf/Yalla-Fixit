@@ -1,5 +1,5 @@
 import { contractTypeLabel } from "@/lib/amc/contract-type";
-import { formatCurrencyAED } from "@/utils/format-currency";
+import { formatCurrencyAED } from "@/lib/format-currency";
 
 import { buildAmcBrochure, type AmcBrochure } from "./amc-brochure";
 import { AMC_PROVIDER } from "./amc-constants";

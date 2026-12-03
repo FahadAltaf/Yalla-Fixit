@@ -10,7 +10,7 @@ import { User, UserRoles } from "@/types/types";
 import { Settings, settingsService } from "@/modules/settings";
 import { LogOut, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { loadSignedInUser } from "@/utils/load-signed-in-user";
+import { loadSignedInUser } from "@/lib/load-signed-in-user";
 import Loader from "@/components/ui/loader";
 
 type AuthContextType = {

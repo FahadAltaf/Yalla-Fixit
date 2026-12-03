@@ -26,7 +26,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Slider } from "@/components/ui/slider";
-import { Area, getCroppedImg } from "@/utils/image-crop";
+import { Area, getCroppedImg } from "@/lib/image-crop";
 
 export interface AvatarCropperProps {
   profileImage?: string;

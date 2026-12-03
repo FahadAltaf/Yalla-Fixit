@@ -4,7 +4,7 @@ import { Separator } from '@/components/ui/separator'
 
 import { BorderBeam } from '@/components/ui/border-beam'
 
-import AuthFullBackgroundShape from '@/assets/svg/auth-full-background-shape'
+import AuthFullBackgroundShape from '@/components/auth/auth-background-shape'
 import Logo from '@/components/ui/logo'
 import RegisterForm from './register-form'
 import Link from 'next/link'

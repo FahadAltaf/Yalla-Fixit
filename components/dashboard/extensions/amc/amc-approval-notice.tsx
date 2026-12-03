@@ -10,7 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DataRow, SectionCard } from "@/components/dashboard/shared/kaizen";
 import { amcSubmissionsService } from "@/modules/amc-submissions";
-import { formatCurrencyAED } from "@/utils/format-currency";
+import { formatCurrencyAED } from "@/lib/format-currency";
 
 import { grandTotalOf } from "./amc-pricing";
 import type { AmcPendingApproval } from "./amc-types";

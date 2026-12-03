@@ -33,7 +33,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import Loader from "@/components/ui/loader";
 import { Textarea } from "@/components/ui/textarea";
-import { formatCurrencyAED } from "@/utils/format-currency";
+import { formatCurrencyAED } from "@/lib/format-currency";
 import { ActionDialogContent } from "@/components/dashboard/shared/kaizen-states";
 import {
   ClientDocumentShell,
