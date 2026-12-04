@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { clientReportHtml, type ClientReport } from "@/lib/server/amc/client-report";
-import { buildClientReportModel } from "@/components/dashboard/extensions/amc-contracts/client-report-document";
+import { buildClientReportModel } from "@/components/amc/contracts/client-report-document";
 
 /* DEV-503: a client report variant with the PPM visits and call outs and their dates, without financial figures or additional work costs. */
 const base = {

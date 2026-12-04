@@ -1,4 +1,4 @@
-import type { QuotationData, QuotationLineItem } from "@/components/dashboard/extensions/quotation-templates/quotation-templates";
+import type { QuotationData, QuotationLineItem } from "@/components/quotations/quotation-templates";
 
 /*
   A Zoho FSM estimate as the quotation templates take it. Moved from

@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { servicesForProperty } from "@/components/dashboard/extensions/amc/amc-settings";
+import { servicesForProperty } from "@/components/amc/amc-settings";
 import { rateItemFor } from "@/lib/amc/rate-card";
 import {
   freeLineProblems,

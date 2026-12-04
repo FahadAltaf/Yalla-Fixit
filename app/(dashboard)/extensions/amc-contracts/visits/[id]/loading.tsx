@@ -1,4 +1,4 @@
-import { DetailBodySkeleton, DetailHeaderSkeleton } from "@/components/dashboard/extensions/amc-contracts/detail-header";
+import { DetailBodySkeleton, DetailHeaderSkeleton } from "@/components/amc/contracts/detail-header";
 
 /** A visit while its page loads: the header card, the tabs, the tiles and a section, as the page draws them. */
 export default function VisitLoading() {

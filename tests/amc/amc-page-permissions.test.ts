@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
-import { canUseAmc } from "@/components/dashboard/extensions/amc/amc-constants";
+import { canUseAmc } from "@/components/amc/amc-constants";
 import { hasResourceAction } from "@/lib/role-permissions";
 import { ActionType, ResourceType, type User } from "@/types/types";
 
@@ -64,7 +64,7 @@ test("a visit page opens for Visits, Site visits or Contracts, and its routes de
 });
 
 test("FSM mapping is not a permission any more: hidden on the Permissions screen, in no role template, and it does not open AMC", async () => {
-  const { HIDDEN_RESOURCES } = await import("@/components/dashboard/permissions/constants");
+  const { HIDDEN_RESOURCES } = await import("@/components/permissions/constants");
   assert.ok(HIDDEN_RESOURCES.includes(ResourceType.AMC_FSM_MAPPING));
   assert.doesNotMatch(readFileSync(path.join(process.cwd(), "lib/amc/role-templates.ts"), "utf8"), /AMC_FSM_MAPPING/);
   assert.equal(canUseAmc(userWith([[ResourceType.AMC_FSM_MAPPING, ActionType.VIEW]])), false);

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { SUSPENDED_SERVICE_IDS, getAmcSettingsDefaults, servicesForProperty } from "@/components/dashboard/extensions/amc/amc-settings";
+import { SUSPENDED_SERVICE_IDS, getAmcSettingsDefaults, servicesForProperty } from "@/components/amc/amc-settings";
 import { PACKAGE_TEMPLATES, suggestedPackages } from "@/lib/amc/package-templates";
 import { packageSchema } from "@/lib/amc/rate-card";
 

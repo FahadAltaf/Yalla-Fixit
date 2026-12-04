@@ -9,7 +9,7 @@ import {
   toFils,
   vatOnFinal,
 } from "@/lib/amc/pricing";
-import { amountToWordsAed } from "@/components/dashboard/extensions/amc/utils/amount-to-words";
+import { amountToWordsAed } from "@/components/amc/utils/amount-to-words";
 
 const row = (basePrice: number | null, units = 1, frequency = 1, included = true) => ({
   serviceId: `s-${Math.random()}`,

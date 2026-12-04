@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
-import { ContractDetail } from "@/components/dashboard/extensions/amc-contracts/contract-detail";
-import { NoPageAccess } from "@/components/dashboard/snagging/no-page-access";
+import { ContractDetail } from "@/components/amc/contracts/contract-detail";
+import { NoPageAccess } from "@/components/snagging/no-page-access";
 import { canSeeAmcPage } from "@/lib/server/amc/page-access";
 import { ResourceType } from "@/types/types";
 

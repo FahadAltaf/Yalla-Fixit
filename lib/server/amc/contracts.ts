@@ -16,7 +16,7 @@ import {
   todayInDubai,
 } from "@/lib/amc/contracts";
 import { grandTotalFromFinal, vatOnFinal } from "@/lib/amc/pricing";
-import { chargeFrequencyType } from "@/components/dashboard/extensions/amc/amc-constants";
+import { chargeFrequencyType } from "@/components/amc/amc-constants";
 import { buildRenewalDraft, renewalBlockedReason, renewalProposalBlocks } from "@/lib/amc/renewal";
 import { recordAmcAudit } from "@/lib/server/amc/audit";
 import { notifyContractEvent, notifyEntitlementState } from "@/lib/server/amc/notifications";
@@ -27,7 +27,7 @@ import {
   mergeAmcSettings,
   servicesForProperty,
   type AmcSettings,
-} from "@/components/dashboard/extensions/amc/amc-settings";
+} from "@/components/amc/amc-settings";
 
 /**
  * Active AMC contracts on the server: activation, usage, cancellation,

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { verifyQuotationReview } from "@/lib/server/quotation-review-token";
 import { zohoEdgeHeaders } from "@/lib/server/zoho/edge-auth";
-import { ServiceItemImage } from "@/components/dashboard/extensions/quotation-templates/quotation-templates";
+import { ServiceItemImage } from "@/components/quotations/quotation-templates";
 import { mapToQuotationData } from "@/lib/quotations/estimate-quotation-data";
 import { createAdminServerClient } from "@/lib/supabase/supabase-helpers";
 import { requireResourceAccess } from "@/lib/server/require-access";

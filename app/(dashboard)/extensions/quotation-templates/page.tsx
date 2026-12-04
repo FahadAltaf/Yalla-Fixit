@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 
-import { QuotationTemplatesPage } from "@/components/dashboard/extensions/quotation-templates";
+import { QuotationTemplatesPage } from "@/components/quotations";
 
 const baseUrl = process.env.NEXT_PUBLIC_APP_URL ?? "";
 const title = "Quotation templates | Extensions";

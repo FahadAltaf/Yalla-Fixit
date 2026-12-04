@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
-import SettingsAdmin from "@/components/dashboard/compliance/settings-admin";
-import { NoPageAccess } from "@/components/dashboard/snagging/no-page-access";
+import SettingsAdmin from "@/components/compliance/settings-admin";
+import { NoPageAccess } from "@/components/snagging/no-page-access";
 import { canSeeCompliancePage } from "@/lib/server/compliance/access";
 import { ResourceType } from "@/types/types";
 

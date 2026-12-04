@@ -1,9 +1,9 @@
 import { createHash } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { computeAmcData } from "@/components/dashboard/extensions/amc/amc-pricing";
-import { submissionToFormData } from "@/components/dashboard/extensions/amc/amc-submission-mapper";
-import { getAmcSettingsDefaults, resolveAmcSettings } from "@/components/dashboard/extensions/amc/amc-settings";
+import { computeAmcData } from "@/components/amc/amc-pricing";
+import { submissionToFormData } from "@/components/amc/amc-submission-mapper";
+import { getAmcSettingsDefaults, resolveAmcSettings } from "@/components/amc/amc-settings";
 import {
   AMC_FOOTER,
   buildAmcDocumentModel,
@@ -11,8 +11,8 @@ import {
   type Block,
   type Cell,
   type Run,
-} from "@/components/dashboard/extensions/amc/amc-document-model";
-import type { AmcSubmission } from "@/components/dashboard/extensions/amc/amc-types";
+} from "@/components/amc/amc-document-model";
+import type { AmcSubmission } from "@/components/amc/amc-types";
 import { recordedSignature, signatureCaption } from "@/lib/amc/signature";
 import { recordAmcAudit } from "@/lib/server/amc/audit";
 

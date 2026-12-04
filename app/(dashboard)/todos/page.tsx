@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import TodosPage from "@/components/dashboard/todos";
+import TodosPage from "@/components/todos";
 
 const baseUrl = process.env.NEXT_PUBLIC_APP_URL ?? "";
 const title = "Todos | Work Management";

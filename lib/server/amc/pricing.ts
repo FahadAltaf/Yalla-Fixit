@@ -7,9 +7,9 @@ import { applyRateCard, type RateCard, type RateFields } from "@/lib/amc/rate-ca
 import {
   servicesForProperty,
   type AmcSettings,
-} from "@/components/dashboard/extensions/amc/amc-settings";
-import { chargeFrequencyType, isFrequencyEditable } from "@/components/dashboard/extensions/amc/amc-constants";
-import { isCustomServiceRow } from "@/components/dashboard/extensions/amc/amc-types";
+} from "@/components/amc/amc-settings";
+import { chargeFrequencyType, isFrequencyEditable } from "@/components/amc/amc-constants";
+import { isCustomServiceRow } from "@/components/amc/amc-types";
 
 /**
  * Server-side pricing for a proposal: the figures the database stores.

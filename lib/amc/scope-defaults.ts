@@ -1,4 +1,4 @@
-import { AMC_SCOPE_LIBRARY, type AmcLibraryService } from "@/components/dashboard/extensions/amc/amc-scope-library";
+import { AMC_SCOPE_LIBRARY, type AmcLibraryService } from "@/components/amc/amc-scope-library";
 
 /*
   What the Standard Scope of Works Library (Rev. 01, October 2026) says a

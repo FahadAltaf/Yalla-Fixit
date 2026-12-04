@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
-import { HeadingSkeleton } from "@/components/dashboard/shared/kaizen-states";
-import { AmcConfigGate } from "@/components/dashboard/extensions/amc/configuration/amc-config-gate";
-import { AmcConfigurationPage } from "@/components/dashboard/extensions/amc/configuration/amc-configuration-page";
-import { NoPageAccess } from "@/components/dashboard/snagging/no-page-access";
+import { HeadingSkeleton } from "@/components/shared/kaizen-states";
+import { AmcConfigGate } from "@/components/amc/configuration/amc-config-gate";
+import { AmcConfigurationPage } from "@/components/amc/configuration/amc-configuration-page";
+import { NoPageAccess } from "@/components/snagging/no-page-access";
 import { canSeeAmcPage } from "@/lib/server/amc/page-access";
 import { ResourceType } from "@/types/types";
 

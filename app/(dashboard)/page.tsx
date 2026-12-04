@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 
-import HomeDashboard from "@/components/dashboard/home";
+import HomeDashboard from "@/components/home";
 
 const baseUrl = process.env.NEXT_PUBLIC_APP_URL ?? "";
 const title = "Home | YALLA FIXIT";

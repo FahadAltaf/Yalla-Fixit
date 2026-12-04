@@ -5,8 +5,8 @@ import { recordAmcAudit } from "@/lib/server/amc/audit";
 import { notifyProposalEvent } from "@/lib/server/amc/notifications";
 import { archiveSignedContract } from "@/lib/server/amc/signed-archive";
 import { readAmcSettings } from "@/lib/server/amc/settings";
-import type { AmcSettings } from "@/components/dashboard/extensions/amc/amc-settings";
-import type { AmcDocumentSource } from "@/components/dashboard/extensions/amc/amc-types";
+import type { AmcSettings } from "@/components/amc/amc-settings";
+import type { AmcDocumentSource } from "@/components/amc/amc-types";
 import { clientTransition } from "@/lib/amc/workflow";
 import { createAdminServerClient } from "@/lib/supabase/supabase-helpers";
 import {

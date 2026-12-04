@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 
-import { ReportingSettingsPage } from "@/components/dashboard/reporting/reporting-settings-page";
+import { ReportingSettingsPage } from "@/components/reporting/reporting-settings-page";
 
 export const metadata: Metadata = {
   title: "Reporting | Settings",

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 
-import { ProfileSettings } from "@/components/dashboard/settings";
+import { ProfileSettings } from "@/components/settings";
 
 export const metadata: Metadata = {
   title: "Profile | Settings",

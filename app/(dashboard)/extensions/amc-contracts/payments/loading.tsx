@@ -1,4 +1,4 @@
-import { TablePageSkeleton } from "@/components/dashboard/snagging/route-skeletons";
+import { TablePageSkeleton } from "@/components/snagging/route-skeletons";
 
 /** Finance's payments while the route loads: heading, then the instalments table. */
 export default function AmcPaymentsLoading() {

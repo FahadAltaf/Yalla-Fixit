@@ -30,13 +30,13 @@ test("a site visit link uploads to the site visit, tells whoever booked it, and 
 });
 
 test("the Access card shows Add rule / Add pass once, with Ask client for pass on a site visit; the link can be copied alone", () => {
-  for (const f of ["components/dashboard/extensions/amc-contracts/access-card.tsx", "components/dashboard/extensions/amc-contracts/visit-sections.tsx"]) {
+  for (const f of ["components/amc/contracts/access-card.tsx", "components/amc/contracts/visit-sections.tsx"]) {
     const src = read(f);
     const empty = src.slice(src.indexOf('title="Nothing needed for access"') - 200, src.indexOf('title="Nothing needed for access"') + 250);
     assert.doesNotMatch(empty, /Add pass|Add rule/, `${f}: no second set of buttons in the empty box`);
   }
-  assert.match(read("components/dashboard/extensions/amc-contracts/access-card.tsx"), /<ClientLinkButton siteVisitId=\{assessmentId\} purpose="access_upload" label="Ask client for pass"/);
-  const button = read("components/dashboard/extensions/amc-contracts/client-link-button.tsx");
+  assert.match(read("components/amc/contracts/access-card.tsx"), /<ClientLinkButton siteVisitId=\{assessmentId\} purpose="access_upload" label="Ask client for pass"/);
+  const button = read("components/amc/contracts/client-link-button.tsx");
   assert.match(button, /Copy link/);
   assert.match(button, /\/api\/amc-contracts\/assessments\/\$\{encodeURIComponent\(siteVisitId\)\}\/client-link/);
 });

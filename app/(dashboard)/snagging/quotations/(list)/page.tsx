@@ -1,14 +1,14 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
-import QuotationsAdmin from "@/components/dashboard/snagging/quotations-admin";
+import QuotationsAdmin from "@/components/snagging/quotations-admin";
 import { canSeeSnaggingPage } from "@/lib/server/snagging/page-access";
-import { NoPageAccess } from "@/components/dashboard/snagging/no-page-access";
+import { NoPageAccess } from "@/components/snagging/no-page-access";
 import { ResourceType } from "@/types/types";
 import { listQuotations } from "@/lib/server/snagging/quotation-list";
 import { createAdminServerClient } from "@/lib/supabase/supabase-helpers";
 import type { SnaggingQuotationSummary } from "@/modules/snagging";
-import { HeadingSkeleton } from "@/components/dashboard/shared/kaizen-states";
+import { HeadingSkeleton } from "@/components/shared/kaizen-states";
 
 const baseUrl = process.env.NEXT_PUBLIC_APP_URL ?? "";
 const title = "Quotations | Property Care";

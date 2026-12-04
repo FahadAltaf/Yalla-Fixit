@@ -23,8 +23,8 @@ import {
 import {
   loadPhoto,
   type Photo,
-} from "@/components/dashboard/extensions/amc/amc-docx";
-import { AMC_BRAND_IMAGES } from "@/components/dashboard/extensions/amc/templates/amc-doc/amc-doc-theme";
+} from "@/components/amc/amc-docx";
+import { AMC_BRAND_IMAGES } from "@/components/amc/templates/amc-doc/amc-doc-theme";
 import type { SnaggingQuotation } from "@/modules/snagging";
 import { shortSnagId } from "@/lib/snagging/snag-id";
 import type { SnaggingSnag, SnaggingTask } from "@/types/types";

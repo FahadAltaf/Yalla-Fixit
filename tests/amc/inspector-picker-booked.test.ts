@@ -22,7 +22,7 @@ test("the inspector search keeps booked people, with what they are on", () => {
 });
 
 test("the picker marks them, lets a booked one be picked and blocks one on leave", () => {
-  const picker = read("components/dashboard/extensions/amc-contracts/assessor-picker.tsx");
+  const picker = read("components/amc/contracts/assessor-picker.tsx");
   assert.doesNotMatch(picker, /not shown/);
   assert.match(picker, /Already booked/);
   assert.match(picker, /On leave/);

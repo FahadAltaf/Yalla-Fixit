@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
-import { NoPageAccess } from "@/components/dashboard/snagging/no-page-access";
-import WorkforcePerson from "@/components/dashboard/workforce/person";
+import { NoPageAccess } from "@/components/snagging/no-page-access";
+import WorkforcePerson from "@/components/workforce/person";
 import { RECORD_ROSTER_MAX_AGE_MS, refreshRosterIfOlderThan } from "@/lib/server/compliance/roster";
 import { listTechniciansForViewer } from "@/lib/server/scheduling-technicians";
 import { workforceAccess } from "@/lib/server/workforce/access";

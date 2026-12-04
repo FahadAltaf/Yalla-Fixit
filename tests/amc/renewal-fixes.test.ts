@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 
 import { buildRenewalDraft, renewalBlockedReason, renewalProposalBlocks } from "@/lib/amc/renewal";
-import { CONFIG_VIEWS, HIDDEN_CONFIG_VIEWS } from "@/components/dashboard/extensions/amc/configuration/config-fields";
+import { CONFIG_VIEWS, HIDDEN_CONFIG_VIEWS } from "@/components/amc/configuration/config-fields";
 
 /* 30 Nov 2026 (the user): renewal from today, a rejected proposal does not block, the outcome on activation, the settings shown again. */
 

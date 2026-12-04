@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
-import InspectionDetail from "@/components/dashboard/snagging/inspection-detail";
-import type { JobDetailInitial } from "@/components/dashboard/snagging/job-detail-context";
+import InspectionDetail from "@/components/snagging/inspection-detail";
+import type { JobDetailInitial } from "@/components/snagging/job-detail-context";
 import {
   loadJobChecklist,
   loadJobCore,
@@ -10,7 +10,7 @@ import {
   loadJobVisitStatus,
 } from "@/lib/server/snagging/job-detail-sections";
 import { canSeeSnaggingPage } from "@/lib/server/snagging/page-access";
-import { NoPageAccess } from "@/components/dashboard/snagging/no-page-access";
+import { NoPageAccess } from "@/components/snagging/no-page-access";
 import { ResourceType } from "@/types/types";
 import { createAdminServerClient } from "@/lib/supabase/supabase-helpers";
 

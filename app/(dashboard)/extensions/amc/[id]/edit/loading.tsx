@@ -1,4 +1,4 @@
-import { WizardSkeleton } from "@/components/dashboard/snagging/route-skeletons";
+import { WizardSkeleton } from "@/components/snagging/route-skeletons";
 
 /** Editing a proposal: the wizard's card of fields. */
 export default function EditAmcProposalLoading() {

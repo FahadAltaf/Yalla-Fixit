@@ -46,7 +46,7 @@ import {
   type LiveWorkOrder,
 } from "@/lib/server/finance/fsm-live";
 import { readReportingSettings } from "@/lib/server/reporting/settings";
-import type { QuotationData } from "@/components/dashboard/extensions/quotation-templates/quotation-templates";
+import type { QuotationData } from "@/components/quotations/quotation-templates";
 import { readAllByIds, readAllRows } from "@/lib/server/snagging/read-all";
 
 /**

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 
-import { NotificationsInbox } from "@/components/dashboard/notifications/notifications-inbox";
+import { NotificationsInbox } from "@/components/notifications/notifications-inbox";
 
 export const metadata: Metadata = {
   title: "Notifications | YALLA FIXIT",

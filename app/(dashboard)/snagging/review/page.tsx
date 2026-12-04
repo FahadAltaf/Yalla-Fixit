@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 
-import ReviewWorkspace from "@/components/dashboard/snagging/review-workspace";
+import ReviewWorkspace from "@/components/snagging/review-workspace";
 
 const baseUrl = process.env.NEXT_PUBLIC_APP_URL ?? "";
 const title = "Review inspections | Property Care Snagging";

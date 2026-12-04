@@ -8,7 +8,7 @@ import { callOutActionSchema } from "@/lib/amc/call-outs";
 /* Edit on every visit page (30 Nov 2026): one header menu; each item opens its tab and that section's own dialog. */
 
 const read = (file: string) => readFileSync(path.join(process.cwd(), file), "utf8");
-const DIR = "components/dashboard/extensions/amc-contracts";
+const DIR = "components/amc/contracts";
 
 test("a call out's details can be corrected: issue, trade and on-site contact, not the priority", () => {
   const ok = callOutActionSchema.safeParse({ action: "update_details", issue: "AC leaking in the bedroom", trade: "ac", onSiteContactName: "Maid", onSiteContactPhone: "" });

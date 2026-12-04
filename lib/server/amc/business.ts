@@ -42,10 +42,10 @@ import { removeDraftPhotoFiles } from "@/lib/server/amc/assessment-photos";
 import { priceSubmission } from "@/lib/server/amc/pricing";
 import { readAmcSettings } from "@/lib/server/amc/settings";
 import { fsmFetch, getFsmAccessToken, FsmConfigError } from "@/lib/server/zoho/fsm-client";
-import { servicesForProperty } from "@/components/dashboard/extensions/amc/amc-settings";
+import { servicesForProperty } from "@/components/amc/amc-settings";
 import { listScope } from "@/lib/server/amc/client-profile";
 import { alertCrew, whenLabel } from "@/lib/server/amc/crew-alerts";
-import { isFrequencyEditable } from "@/components/dashboard/extensions/amc/amc-constants";
+import { isFrequencyEditable } from "@/components/amc/amc-constants";
 
 /**
  * AMC business operations on the server: shared customers and properties

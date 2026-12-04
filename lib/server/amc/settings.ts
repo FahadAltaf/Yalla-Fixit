@@ -9,13 +9,13 @@ import {
   mergeAmcSettings,
   type AmcSettings,
   type AmcSettingsOverrides,
-} from "@/components/dashboard/extensions/amc/amc-settings";
+} from "@/components/amc/amc-settings";
 
 /**
  * Server-side access to the AMC settings document (FR6.1–FR6.4).
  *
  * The table holds only an admin's edits; the code holds the defaults. See
- * components/dashboard/extensions/amc/amc-settings.ts for why.
+ * components/amc/amc-settings.ts for why.
  */
 
 const SETTINGS_TABLE = "amc_settings";

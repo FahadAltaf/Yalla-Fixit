@@ -1,10 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { getDefaultFormValues } from "@/components/dashboard/extensions/amc/amc-constants";
-import { buildAmcDocumentModel, contractClauseNumbers } from "@/components/dashboard/extensions/amc/amc-document-model";
-import { computeAmcData } from "@/components/dashboard/extensions/amc/amc-pricing";
-import { getAmcSettingsDefaults } from "@/components/dashboard/extensions/amc/amc-settings";
+import { getDefaultFormValues } from "@/components/amc/amc-constants";
+import { buildAmcDocumentModel, contractClauseNumbers } from "@/components/amc/amc-document-model";
+import { computeAmcData } from "@/components/amc/amc-pricing";
+import { getAmcSettingsDefaults } from "@/components/amc/amc-settings";
 
 /*
   27 Nov 2026 (AMC-2026-0001 on live): the proposal's wording step listed

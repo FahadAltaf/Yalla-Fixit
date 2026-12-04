@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
-import NewJobWizard from "@/components/dashboard/snagging/new-job-wizard";
+import NewJobWizard from "@/components/snagging/new-job-wizard";
 
 const baseUrl = process.env.NEXT_PUBLIC_APP_URL ?? "";
 const title = "Edit quotation | Property Care";

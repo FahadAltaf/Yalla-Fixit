@@ -6,7 +6,7 @@
 import { hasResourceAction, hasSharedListAction } from "@/lib/role-permissions";
 import { getAuthenticatedUserAccess } from "@/lib/server/user-access";
 import { ActionType, ResourceType, type User } from "@/types/types";
-import type { WorkforceAccess } from "@/components/dashboard/workforce/people";
+import type { WorkforceAccess } from "@/components/workforce/people";
 
 /**
  * Settings → Workforce: Workforce settings, or the key that guarded the list

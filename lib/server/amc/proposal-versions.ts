@@ -1,10 +1,10 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { buildAmcDocumentModel } from "@/components/dashboard/extensions/amc/amc-document-model";
-import { computeAmcData } from "@/components/dashboard/extensions/amc/amc-pricing";
-import { getAmcSettingsDefaults, resolveAmcSettings } from "@/components/dashboard/extensions/amc/amc-settings";
-import { submissionToFormData } from "@/components/dashboard/extensions/amc/amc-submission-mapper";
-import type { AmcSubmission } from "@/components/dashboard/extensions/amc/amc-types";
+import { buildAmcDocumentModel } from "@/components/amc/amc-document-model";
+import { computeAmcData } from "@/components/amc/amc-pricing";
+import { getAmcSettingsDefaults, resolveAmcSettings } from "@/components/amc/amc-settings";
+import { submissionToFormData } from "@/components/amc/amc-submission-mapper";
+import type { AmcSubmission } from "@/components/amc/amc-types";
 import { REVISABLE_STATUSES, VERSION_REASON_LABELS, planFromLegacyTerms, reopensInPlace, type VersionReason } from "@/lib/amc/proposal-rules";
 import { recordAmcAudit } from "@/lib/server/amc/audit";
 import { ContractError, isMissingFunction, isMissingTable } from "@/lib/server/amc/contracts";

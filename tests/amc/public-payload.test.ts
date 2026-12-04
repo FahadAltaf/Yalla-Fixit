@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import { publicSettingsFor, toPublicSettings, toPublicStatus } from "@/lib/server/amc/public-dto";
-import { getAmcSettingsDefaults } from "@/components/dashboard/extensions/amc/amc-settings";
+import { getAmcSettingsDefaults } from "@/components/amc/amc-settings";
 
 function internalSettings() {
   const s = getAmcSettingsDefaults();
@@ -117,10 +117,10 @@ test("the client's contract prints the Customer ID and the payment plan, as the 
   assert.match(route, /payment_plan: \(row\.payment_plan/, "the payment plan reaches the client");
 
   /* What computeAmcClientData does on the client page, without the renderer. */
-  const { computeAmcData } = await import("@/components/dashboard/extensions/amc/amc-pricing");
-  const { buildAmcDocumentModel } = await import("@/components/dashboard/extensions/amc/amc-document-model");
-  const { getDefaultFormValues } = await import("@/components/dashboard/extensions/amc/amc-constants");
-  const { formDataToSubmissionPayload, submissionToFormData } = await import("@/components/dashboard/extensions/amc/amc-submission-mapper");
+  const { computeAmcData } = await import("@/components/amc/amc-pricing");
+  const { buildAmcDocumentModel } = await import("@/components/amc/amc-document-model");
+  const { getDefaultFormValues } = await import("@/components/amc/amc-constants");
+  const { formDataToSubmissionPayload, submissionToFormData } = await import("@/components/amc/amc-submission-mapper");
   const form = { ...getDefaultFormValues(), customerId: "YFI1003", customerName: "A Client", startDate: "2026-12-01", endDate: "2027-12-01", paymentTerms: "annual" as const, paymentPlan: "fifty_fifty" as const };
   const payload = formDataToSubmissionPayload(form) as unknown as Record<string, unknown>;
   const source = { property: payload.property, customer: payload.customer, document_options: payload.document_options ?? {}, services: payload.services, discount_percent: 0, payment_plan: "fifty_fifty", payment_plan_custom: null };

@@ -18,7 +18,7 @@ test("invoiced work follows its paid charge, from both directions", () => {
 });
 
 test("the header records the payment on the charge, and never asks twice", () => {
-  const ui = read("components/dashboard/extensions/amc-contracts/additional-work-sections.tsx");
+  const ui = read("components/amc/contracts/additional-work-sections.tsx");
   assert.match(ui, /charge\?\.status === "due" \? \([\s\S]*?Record payment/);
   assert.match(ui, /<RecordChargePaymentDialog/);
   assert.doesNotMatch(ui, /description: "The client paid the invoice\."/, "no second, reference-only payment for a charged work");

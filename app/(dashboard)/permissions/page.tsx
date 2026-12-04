@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import PermissionManagementPage from "@/components/dashboard/permissions";
+import PermissionManagementPage from "@/components/permissions";
 
 const baseUrl = process.env.NEXT_PUBLIC_APP_URL ?? "";
 const title = "Permissions | Access Control";

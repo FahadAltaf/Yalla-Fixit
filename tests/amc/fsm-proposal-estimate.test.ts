@@ -113,7 +113,7 @@ test("the client's answer moves the estimate", () => {
 });
 
 test("the share dialog asks for the number first, so the PDF carries it", () => {
-  const actions = read("components/dashboard/extensions/amc/use-amc-actions.tsx");
+  const actions = read("components/amc/use-amc-actions.tsx");
   assert.match(actions, /proposalNumber\(/);
   assert.match(read("modules/amc-submissions/services/amc-submissions-service.ts"), /number_only: true/);
 });

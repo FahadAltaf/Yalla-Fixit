@@ -1,4 +1,4 @@
-import { HeadingSkeleton, SectionSkeleton } from "@/components/dashboard/shared/kaizen-states";
+import { HeadingSkeleton, SectionSkeleton } from "@/components/shared/kaizen-states";
 import { Skeleton } from "@/components/ui/skeleton";
 
 /** The rate card while it loads: heading, the tab row, then the rates section. */

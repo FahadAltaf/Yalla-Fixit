@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { canUseAmc } from "@/components/dashboard/extensions/amc/amc-constants";
-import { canApproveAmc } from "@/components/dashboard/extensions/amc/amc-settings";
+import { canUseAmc } from "@/components/amc/amc-constants";
+import { canApproveAmc } from "@/components/amc/amc-settings";
 import { AMENDMENT_LABELS, type AmendmentKind } from "@/lib/amc/amendments";
 import { OPEN_CALL_OUT_STATUSES } from "@/lib/amc/call-outs";
 import { todayInDubai } from "@/lib/amc/contracts";

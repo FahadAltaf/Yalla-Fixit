@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 
-import { FinanceQueriesPage } from "@/components/dashboard/finance/queries-page";
+import { FinanceQueriesPage } from "@/components/finance/queries-page";
 
 export const metadata: Metadata = {
   title: "Queries | Finance",

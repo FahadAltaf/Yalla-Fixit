@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 
-import { CompliancePage } from "@/components/dashboard/reports/compliance-page";
+import { CompliancePage } from "@/components/reports/compliance-page";
 
 export const metadata: Metadata = {
   title: "App compliance | Reports",

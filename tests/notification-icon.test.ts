@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { notificationLook } from "@/components/dashboard/notifications/notification-icon";
+import { notificationLook } from "@/components/notifications/notification-icon";
 
 /* 26 Nov 2026: each notification shows an icon for its kind, tinted by how urgent it is. */
 

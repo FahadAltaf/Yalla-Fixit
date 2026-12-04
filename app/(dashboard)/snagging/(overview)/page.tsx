@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 
-import SnaggingOverviewDashboard from "@/components/dashboard/snagging/overview-dashboard";
+import SnaggingOverviewDashboard from "@/components/snagging/overview-dashboard";
 
 const baseUrl = process.env.NEXT_PUBLIC_APP_URL ?? "";
 const title = "Today at a glance | Property Care Snagging";

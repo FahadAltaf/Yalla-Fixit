@@ -87,6 +87,8 @@ test("the import writes contracts the tables accept: allowances, visits, renewal
   const subs = db.rows("amc_submissions");
   assert.equal(subs.find((s) => s.customer_id && (s.customer as Row).customerName === "Client A")?.owner_id, "user-ralph", "the handler owns it");
   assert.equal(subs.find((s) => (s.customer as Row).customerName === "Cafe B")?.owner_id, "user-me", "no handler: the importer");
+  for (const s of subs) assert.equal((s.customer as Row).proposalNumber, s.proposal_number, "the proposal pages read the number from the form data");
+  for (const c of contracts) assert.equal((c.customer as Row).proposalNumber, c.proposal_number);
 
   for (const e of db.rows("amc_contract_entitlements")) {
     if (e.entitlement_type === "visits" || e.entitlement_type === "hours") assert.ok(e.included_quantity !== null && Number(e.used_quantity) <= Number(e.included_quantity), `${e.service_id} used within included`);
@@ -121,4 +123,32 @@ test("the import writes contracts the tables accept: allowances, visits, renewal
   assert.ok(again.results.every((r) => r.outcome === "skipped"));
   assert.equal(db.rows("amc_contracts").length, 3);
   assert.equal(importOrder(parsed).length, 3);
+});
+
+test("contracts with no handler go to the owner chosen for \"No handler\", else the importer", async () => {
+  const parsed = parseTracker(
+    csv(row({ 1: "Annual - non-comprehensive", 2: "01-Jul-2026", 3: "30-Jun-2027", 4: "YFI300", 5: "Villa C", 8: "7", 9: "Street 4", 12: "Villa", 14: "4", 15: "15-Jul-26", 22: "3,000.00" })),
+    TODAY,
+  );
+  const { NO_HANDLER, previewTrackerImport } = await import("@/lib/server/amc/tracker-import");
+  const db = memoryDb();
+  const preview = await previewTrackerImport(db.admin, parsed);
+  assert.deepEqual(preview.handlers.map((h) => [h.handler, h.contracts, h.suggestedUserId]), [[NO_HANDLER, 1, null]], "listed so an owner can be chosen");
+  await importTrackerContracts(db.admin, parsed, { from: 0, count: 5, owners: { [NO_HANDLER]: "user-behrouz" }, today: TODAY }, { id: "user-me", label: "Me" }, AMC_CONFIG_DEFAULTS);
+  assert.equal(db.rows("amc_submissions")[0]?.owner_id, "user-behrouz");
+});
+
+test("a tracker name finds the portal client written with a title (BILAL MANSOOR is Mr. Bilal Mansoor)", async () => {
+  const { nameVariants } = await import("@/lib/server/amc/tracker-import");
+  assert.ok(nameVariants("BILAL MANSOOR").includes("Mr. BILAL MANSOOR"));
+  assert.ok(nameVariants("Ms.  Carmelinda").includes("Carmelinda"));
+  const parsed = parseTracker(
+    csv(row({ 1: "Annual - non-comprehensive", 2: "01-Jul-2026", 3: "30-Jun-2027", 5: "BILAL MANSOOR", 8: "Unit 01", 9: "Building 4C", 12: "Villa", 14: "4", 22: "5,600.00", 24: "RALPH" })),
+    TODAY,
+  );
+  const db = memoryDb();
+  db.rows("snagging_clients").push({ id: "client-bilal", name: "Mr. Bilal Mansoor", created_at: "2026-10-14" });
+  await importTrackerContracts(db.admin, parsed, { from: 0, count: 5, owners: {}, today: TODAY }, { id: "user-me", label: "Me" }, AMC_CONFIG_DEFAULTS);
+  assert.equal(db.rows("snagging_clients").length, 1, "no second client");
+  assert.equal(db.rows("amc_contracts")[0]?.customer_id, "client-bilal");
 });

@@ -1,4 +1,4 @@
-import { canUseAmc } from "@/components/dashboard/extensions/amc/amc-constants";
+import { canUseAmc } from "@/components/amc/amc-constants";
 import { hasResourceAction } from "@/lib/role-permissions";
 import { ActionType, ResourceType, type User } from "@/types/types";
 

@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 
-import { ExceptionsPage } from "@/components/dashboard/reports/exceptions-page";
+import { ExceptionsPage } from "@/components/reports/exceptions-page";
 
 export const metadata: Metadata = {
   title: "Exception reports | Reports",

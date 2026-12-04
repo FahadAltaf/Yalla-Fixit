@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
-import { TablePageSkeleton } from "@/components/dashboard/snagging/route-skeletons";
-import { AmcContractsPage } from "@/components/dashboard/extensions/amc-contracts/amc-contracts-page";
-import { NoPageAccess } from "@/components/dashboard/snagging/no-page-access";
+import { TablePageSkeleton } from "@/components/snagging/route-skeletons";
+import { AmcContractsPage } from "@/components/amc/contracts/amc-contracts-page";
+import { NoPageAccess } from "@/components/snagging/no-page-access";
 import { canSeeAmcPage } from "@/lib/server/amc/page-access";
 import { ResourceType } from "@/types/types";
 

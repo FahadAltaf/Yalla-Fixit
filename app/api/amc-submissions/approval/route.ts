@@ -6,9 +6,9 @@ import { proposalViewerRoles } from "@/lib/server/amc/proposal-roles";
 import { z } from "zod";
 
 import { hasResourceAction } from "@/lib/role-permissions";
-import { canApproveAmc } from "@/components/dashboard/extensions/amc/amc-settings";
+import { canApproveAmc } from "@/components/amc/amc-settings";
 import { readAmcSettings } from "@/lib/server/amc/settings";
-import { canUseAmc } from "@/components/dashboard/extensions/amc/amc-constants";
+import { canUseAmc } from "@/components/amc/amc-constants";
 import { recordAmcAudit } from "@/lib/server/amc/audit";
 import { createAdminServerClient } from "@/lib/supabase/supabase-helpers";
 import { getAuthenticatedUserAccess } from "@/lib/server/user-access";

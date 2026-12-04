@@ -257,7 +257,7 @@ test("the Edge Function sources refuse unsigned callers and never log the token"
     assert.doesNotMatch(src, /console\.log\([^)]*(settings|token|data)/i, `${slug} logs no token or payload`);
     assert.doesNotMatch(src, /Access-Control-Allow-Origin": "\*"/, `${slug} has no wildcard CORS`);
   }
-  const portal = readFileSync(path.join(process.cwd(), "components", "dashboard", "extensions", "bulk-download.tsx"), "utf8");
+  const portal = readFileSync(path.join(process.cwd(), "components", "work-orders", "bulk-download.tsx"), "utf8");
   assert.doesNotMatch(portal, /functions\/v1/, "the browser no longer calls Edge Functions");
 });
 

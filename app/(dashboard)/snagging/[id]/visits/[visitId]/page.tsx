@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 
-import VisitDetail from "@/components/dashboard/snagging/visit-detail";
+import VisitDetail from "@/components/snagging/visit-detail";
 
 const baseUrl = process.env.NEXT_PUBLIC_APP_URL ?? "";
 

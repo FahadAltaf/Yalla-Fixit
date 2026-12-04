@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
-import { RateCardPage } from "@/components/dashboard/extensions/amc-contracts/rate-card/rate-card-page";
-import { NoPageAccess } from "@/components/dashboard/snagging/no-page-access";
+import { RateCardPage } from "@/components/amc/contracts/rate-card/rate-card-page";
+import { NoPageAccess } from "@/components/snagging/no-page-access";
 import { canSeeAmcPage } from "@/lib/server/amc/page-access";
 import { ResourceType } from "@/types/types";
 

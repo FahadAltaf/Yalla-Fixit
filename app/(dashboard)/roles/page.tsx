@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import RoleManagementPage from "@/components/dashboard/roles";
+import RoleManagementPage from "@/components/roles";
 
 const baseUrl = process.env.NEXT_PUBLIC_APP_URL ?? "";
 const title = "Roles | Access Management";

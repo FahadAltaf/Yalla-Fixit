@@ -5,7 +5,7 @@ import { siteConfig } from "@/lib/site-config";
 import {
   OrganizationSchema,
   WebsiteSchema,
-} from "@/components/structured-data";
+} from "@/components/shared/structured-data";
 import { AuthProvider } from "@/context/AuthContext";
 import {
   ThemedToaster,

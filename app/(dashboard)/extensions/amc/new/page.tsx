@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
-import { WizardSkeleton } from "@/components/dashboard/snagging/route-skeletons";
-import { AmcWizard } from "@/components/dashboard/extensions/amc";
-import { NoPageAccess } from "@/components/dashboard/snagging/no-page-access";
+import { WizardSkeleton } from "@/components/snagging/route-skeletons";
+import { AmcWizard } from "@/components/amc";
+import { NoPageAccess } from "@/components/snagging/no-page-access";
 import { canSeeAmcPage } from "@/lib/server/amc/page-access";
 import { ResourceType } from "@/types/types";
 

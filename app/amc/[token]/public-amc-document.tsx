@@ -15,10 +15,10 @@ import {
   buildAmcPdfForClient,
   computeAmcClientData,
   type AmcClientDocument,
-} from "@/components/dashboard/extensions/amc/amc-document-utils";
-import { contractTermMonths, termFeeLabel } from "@/components/dashboard/extensions/amc/amc-date-utils";
-import { formatPaymentTermsLabel } from "@/components/dashboard/extensions/amc/amc-pricing";
-import { AmcDocumentPreview } from "@/components/dashboard/extensions/amc/templates/AmcDocumentPreview";
+} from "@/components/amc/amc-document-utils";
+import { contractTermMonths, termFeeLabel } from "@/components/amc/amc-date-utils";
+import { formatPaymentTermsLabel } from "@/components/amc/amc-pricing";
+import { AmcDocumentPreview } from "@/components/amc/templates/AmcDocumentPreview";
 import { StatusMessageCard } from "@/components/quotations/status-message-card";
 import { Button } from "@/components/ui/button";
 import {
@@ -34,13 +34,13 @@ import { Label } from "@/components/ui/label";
 import Loader from "@/components/ui/loader";
 import { Textarea } from "@/components/ui/textarea";
 import { formatCurrencyAED } from "@/lib/format-currency";
-import { ActionDialogContent } from "@/components/dashboard/shared/kaizen-states";
+import { ActionDialogContent } from "@/components/shared/kaizen-states";
 import {
   ClientDocumentShell,
   ClientDownloadMenu,
   formatClientDate,
   type ClientFileFormat,
-} from "@/components/client-document/client-document-shell";
+} from "@/components/shared/client-document/client-document-shell";
 
 /**
  * The client's view of a proposal or contract (FR5.5, FR5.7).

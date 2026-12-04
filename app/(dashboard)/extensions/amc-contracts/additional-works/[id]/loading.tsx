@@ -1,5 +1,5 @@
-import { DetailHeaderSkeleton } from "@/components/dashboard/extensions/amc-contracts/detail-header";
-import { SectionSkeleton } from "@/components/dashboard/shared/kaizen-states";
+import { DetailHeaderSkeleton } from "@/components/amc/contracts/detail-header";
+import { SectionSkeleton } from "@/components/shared/kaizen-states";
 
 /** An additional work while its page loads: the header card, then a section. */
 export default function AdditionalWorkLoading() {

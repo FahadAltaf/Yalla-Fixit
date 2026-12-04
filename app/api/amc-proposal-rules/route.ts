@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 
-import { canUseAmc } from "@/components/dashboard/extensions/amc/amc-constants";
+import { canUseAmc } from "@/components/amc/amc-constants";
 import { todayInDubai } from "@/lib/amc/contracts";
 import { readAmcConfig } from "@/lib/server/amc/config";
 import { contractErrorResponse } from "@/lib/server/amc/contract-access";

@@ -5,8 +5,8 @@ import { getAuthenticatedUserAccess } from "@/lib/server/user-access";
 import { ContractError, loadContract } from "@/lib/server/amc/contracts";
 import { readAmcSettings } from "@/lib/server/amc/settings";
 import { createAdminServerClient } from "@/lib/supabase/supabase-helpers";
-import { canUseAmc } from "@/components/dashboard/extensions/amc/amc-constants";
-import { canApproveAmc } from "@/components/dashboard/extensions/amc/amc-settings";
+import { canUseAmc } from "@/components/amc/amc-constants";
+import { canApproveAmc } from "@/components/amc/amc-settings";
 import { ActionType, ResourceType } from "@/types/types";
 import { canOperateContract, canReadContract, seesAllContracts, type AmcActor } from "@/lib/amc/access";
 

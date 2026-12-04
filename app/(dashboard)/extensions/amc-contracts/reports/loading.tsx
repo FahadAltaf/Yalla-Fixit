@@ -1,4 +1,4 @@
-import { HeadingSkeleton, SectionSkeleton, StatGridSkeleton } from "@/components/dashboard/shared/kaizen-states";
+import { HeadingSkeleton, SectionSkeleton, StatGridSkeleton } from "@/components/shared/kaizen-states";
 
 /** The reports while they load: heading, the figures, then one report. */
 export default function AmcReportsLoading() {

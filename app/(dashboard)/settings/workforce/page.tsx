@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
-import { NoPageAccess } from "@/components/dashboard/snagging/no-page-access";
-import WorkforceSettings from "@/components/dashboard/workforce/workforce-settings";
+import { NoPageAccess } from "@/components/snagging/no-page-access";
+import WorkforceSettings from "@/components/workforce/workforce-settings";
 import { hasSharedListAction } from "@/lib/role-permissions";
 import { getAuthenticatedUserAccess } from "@/lib/server/user-access";
 import { ActionType, ResourceType } from "@/types/types";

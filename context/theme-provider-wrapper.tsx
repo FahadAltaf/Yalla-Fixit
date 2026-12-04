@@ -45,5 +45,5 @@ export function ThemedToaster() {
   );
 }
 
-/** The corner toaster for live notifications (components/dashboard/notifications/use-live-notifications.ts). */
+/** The corner toaster for live notifications (components/notifications/use-live-notifications.ts). */
 export const LIVE_TOASTER = "live-notifications";

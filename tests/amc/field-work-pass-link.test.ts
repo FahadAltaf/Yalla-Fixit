@@ -19,5 +19,5 @@ test("call outs and additional work have the client's pass link", () => {
     assert.ok(links.slice(at, at + 400).includes("isFieldWork(link.entity_type)"), `${fn} handles a call out and additional work`);
   }
   assert.match(links, /link\.entity_type !== "visit"\) throw new ContractError\("This link is not for confirming a visit\."/, "only a planned visit is confirmed on a link");
-  assert.match(read("components/dashboard/extensions/amc-contracts/field-work-panels.tsx"), /<ClientLinkButton fieldWork=\{\{ kind, id \}\} purpose="access_upload"/);
+  assert.match(read("components/amc/contracts/field-work-panels.tsx"), /<ClientLinkButton fieldWork=\{\{ kind, id \}\} purpose="access_upload"/);
 });

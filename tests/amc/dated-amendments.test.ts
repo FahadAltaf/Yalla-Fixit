@@ -49,7 +49,7 @@ test("property change warns of a live contract on the new property and puts the 
   const server = read("lib/server/amc/amendments.ts");
   assert.match(server, /overlapWarning: overlapWarning\(overlaps\)/);
   assert.match(server, /const fsm = await fsmStep\(\(\) => clientToFsmOnSigning\(admin, contractId, actor\)\);\s+return \{ details: \{ from: contract\.propertyLabel/);
-  assert.match(read("components/dashboard/extensions/amc-contracts/contract-amendments-panel.tsx"), /Another contract on the new property/);
+  assert.match(read("components/amc/contracts/contract-amendments-panel.tsx"), /Another contract on the new property/);
 });
 
 test("transfer: a client from the list or added there; the FSM link moves to them; FSM never fails the change", () => {
@@ -57,7 +57,7 @@ test("transfer: a client from the list or added there; the FSM link moves to the
   assert.match(server, /fsm_contact_id: null,\s+fsm_contact_name: null,\s+fsm_customer_id: null/);
   assert.match(server, /prospectBecomesClient\(admin, clientId, actor/);
   assert.match(server, /async function fsmStep[\s\S]+?catch \(e\) \{\s+return \{ ok: false, state: "failed"/);
-  const panel = read("components/dashboard/extensions/amc-contracts/contract-amendments-panel.tsx");
+  const panel = read("components/amc/contracts/contract-amendments-panel.tsx");
   assert.match(panel, /<ClientPicker onPick=\{pick\} onAddNew=/);
   assert.match(panel, /amcContractsService\.createCustomer\(/);
   assert.match(panel, /put into Zoho FSM when the transfer takes effect/);
@@ -80,7 +80,7 @@ test("a transfer without a client says to pick one", async () => {
 
 test("a scope change's proposal is not flagged as overlapping the contract it amends", () => {
   assert.match(read("app/api/amc-submissions/approval/route.ts"), /excludeContractId: dates\?\.document_options\?\.amendmentOf\?\.contractId \?\? null/);
-  assert.match(read("components/dashboard/extensions/amc-contracts/contract-amendments-panel.tsx"), /If the new proposal is never activated, this contract does not end\./);
+  assert.match(read("components/amc/contracts/contract-amendments-panel.tsx"), /If the new proposal is never activated, this contract does not end\./);
 });
 
 test("replace contract draft: free lines stay free, the term ends the day before its anniversary, the ending says replaced", () => {
@@ -88,5 +88,5 @@ test("replace contract draft: free lines stay free, the term ends the day before
   assert.match(server, /const free = e\.basePrice === null && Number\(e\.contractedPrice \?\? 0\) === 0;/);
   assert.match(server, /const endDate = anniversary \? addDays\(anniversary, -1\) : contract\.endDate;/);
   assert.match(server, /replacedBy: replacement \? \(str\(replacement\.replacedBy\) \?\? "a new contract"\) : null/);
-  assert.match(read("components/dashboard/extensions/amc-contracts/contract-detail.tsx"), /`Ending \$\{formatContractDate\(data\.ending\.effectiveOn\)\}: replaced by \$\{data\.ending\.replacedBy\}`/);
+  assert.match(read("components/amc/contracts/contract-detail.tsx"), /`Ending \$\{formatContractDate\(data\.ending\.effectiveOn\)\}: replaced by \$\{data\.ending\.replacedBy\}`/);
 });

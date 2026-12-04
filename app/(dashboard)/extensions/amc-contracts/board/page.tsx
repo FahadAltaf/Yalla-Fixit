@@ -1,8 +1,8 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 
-import { VisitBoard, VisitBoardSkeleton } from "@/components/dashboard/extensions/amc-contracts/visit-board";
-import { NoPageAccess } from "@/components/dashboard/snagging/no-page-access";
+import { VisitBoard, VisitBoardSkeleton } from "@/components/amc/contracts/visit-board";
+import { NoPageAccess } from "@/components/snagging/no-page-access";
 import { canSeeAmcPage } from "@/lib/server/amc/page-access";
 import { ResourceType } from "@/types/types";
 

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 
-import DesnagBuilder from "@/components/dashboard/snagging/desnag-builder";
+import DesnagBuilder from "@/components/snagging/desnag-builder";
 
 const baseUrl = process.env.NEXT_PUBLIC_APP_URL ?? "";
 

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 
-import QuotationDetail from "@/components/dashboard/snagging/quotation-detail";
+import QuotationDetail from "@/components/snagging/quotation-detail";
 
 const baseUrl = process.env.NEXT_PUBLIC_APP_URL ?? "";
 const title = "Quotation | Property Care";

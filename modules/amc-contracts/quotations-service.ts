@@ -84,7 +84,7 @@ function blobToBase64(blob: Blob): Promise<string> {
 /** The quotation PDF, built in the browser as Snagging's is (the live server has no browser to print with). */
 export async function amcQuotePdf(q: AmcQuotation): Promise<Blob> {
   const [{ generateQuotationPDFBlob }, { snaggingQuoteToTemplateData, SNAGGING_QUOTATION_SECTION_STYLE }] = await Promise.all([
-    import("@/components/dashboard/extensions/quotation-templates/pdf-utils"),
+    import("@/components/quotations/pdf-utils"),
     import("@/lib/snagging/quotation-template-data"),
   ]);
   return generateQuotationPDFBlob("yalla-classic", snaggingQuoteToTemplateData(amcQuoteDoc(q)), { scale: 2, sectionStyle: SNAGGING_QUOTATION_SECTION_STYLE }, "without");

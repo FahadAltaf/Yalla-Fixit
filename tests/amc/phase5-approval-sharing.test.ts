@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
-import { getAmcSettingsDefaults } from "@/components/dashboard/extensions/amc/amc-settings";
+import { getAmcSettingsDefaults } from "@/components/amc/amc-settings";
 import {
   canDecideStep,
   defaultShareChannel,

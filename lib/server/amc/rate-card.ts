@@ -3,8 +3,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { todayInDubai } from "@/lib/amc/contracts";
 import { applyRateCard, diffRateCards, emptyRateCard, parseRateCard, versionInForce, type RateCard } from "@/lib/amc/rate-card";
 import { recordAmcAudit } from "@/lib/server/amc/audit";
-import { isCustomServiceRow } from "@/components/dashboard/extensions/amc/amc-types";
-import { isFrequencyEditable } from "@/components/dashboard/extensions/amc/amc-constants";
+import { isCustomServiceRow } from "@/components/amc/amc-types";
+import { isFrequencyEditable } from "@/components/amc/amc-constants";
 import { readAmcSettings } from "@/lib/server/amc/settings";
 import { ContractError, isMissingTable } from "@/lib/server/amc/contracts";
 

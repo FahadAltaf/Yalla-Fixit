@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import { FileUp, KeyRound, Plus, Trash2, X } from "lucide-react";
 
-import { DatePickerField } from "@/components/dashboard/extensions/amc/components/date-picker-field";
+import { DatePickerField } from "@/components/amc/components/date-picker-field";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";

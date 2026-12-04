@@ -23,7 +23,7 @@ import {
 } from "@/lib/amc/call-outs";
 import { fitFor } from "@/lib/amc/visits";
 import { ResourceType } from "@/types/types";
-import { RESOURCE_PARENT } from "@/components/dashboard/permissions/constants";
+import { RESOURCE_PARENT } from "@/components/permissions/constants";
 
 /* Phase 11 of the BRD v0.3 plan: call outs, additional works, allowances (DEV-355, 405-409, to-do 8). */
 

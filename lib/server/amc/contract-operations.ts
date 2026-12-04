@@ -38,7 +38,7 @@ import {
 } from "@/lib/server/amc/contracts";
 import { priceSubmission } from "@/lib/server/amc/pricing";
 import { readAmcSettings } from "@/lib/server/amc/settings";
-import { servicesForProperty } from "@/components/dashboard/extensions/amc/amc-settings";
+import { servicesForProperty } from "@/components/amc/amc-settings";
 
 /**
  * Day-to-day contract operations: corrections, the usage history, the

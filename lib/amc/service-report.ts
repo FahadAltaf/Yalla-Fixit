@@ -6,7 +6,7 @@ import {
   zebra,
   type AmcDocumentModel,
   type Block,
-} from "@/components/dashboard/extensions/amc/amc-document-model";
+} from "@/components/amc/amc-document-model";
 
 /*
   The service report of a planned visit, a call out or an additional work

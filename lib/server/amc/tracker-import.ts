@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { AMC_SERVICES } from "@/components/dashboard/extensions/amc/amc-constants";
+import { AMC_SERVICES } from "@/components/amc/amc-constants";
 import type { AmcConfig } from "@/lib/amc/config";
 import { includedQuantityFor } from "@/lib/amc/contracts";
 import { buildPpmSchedule } from "@/lib/amc/ppm";
@@ -137,6 +137,9 @@ export type ImportPreviewRow = {
   issues: string[];
 };
 
+/** The owners key for contracts the tracker gives no handler. */
+export const NO_HANDLER = "";
+
 export type ImportPreview = {
   rows: ImportPreviewRow[];
   handlers: Array<{ handler: string; contracts: number; suggestedUserId: string | null }>;
@@ -179,9 +182,11 @@ export async function previewTrackerImport(admin: Admin, parsed: TrackerParse): 
 
   const list = ((people ?? []) as Row[]).map((p) => ({ id: String(p.id), name: String(p.full_name ?? p.email ?? "User"), first: String(p.first_name ?? "") }));
   const counts = new Map<string, number>();
-  for (const c of parsed.contracts) if (c.handler) counts.set(c.handler, (counts.get(c.handler) ?? 0) + 1);
+  /* Contracts with no handler are listed too, under NO_HANDLER (""), so the importer chooses their owner (4 Dec 2026). */
+  for (const c of parsed.contracts) counts.set(c.handler ?? NO_HANDLER, (counts.get(c.handler ?? NO_HANDLER) ?? 0) + 1);
   const handlers = [...counts.entries()].map(([handler, contracts]) => {
     const h = handler.toLowerCase();
+    if (!h) return { handler, contracts, suggestedUserId: null };
     const match = list.filter((p) => p.first.toLowerCase() === h || p.name.toLowerCase().split(/\s+/).includes(h));
     return { handler, contracts, suggestedUserId: match.length === 1 ? match[0].id : null };
   });
@@ -194,6 +199,15 @@ export async function previewTrackerImport(admin: Admin, parsed: TrackerParse): 
 
 export type ImportResult = { index: number; source: string; customerName: string; outcome: "imported" | "skipped" | "failed"; contractId: string | null; message: string };
 
+const TITLES = ["Mr.", "Mr", "Mrs.", "Mrs", "Ms.", "Ms", "Miss", "Dr.", "Dr"];
+
+/** A client's name as written, then without its title, then with each title. */
+export function nameVariants(name: string): string[] {
+  const written = name.trim().replace(/\s+/g, " ");
+  const bare = written.replace(/^(mr|mrs|ms|miss|dr)\.?\s+/i, "");
+  return [...new Set([written, bare, ...TITLES.map((t) => `${t} ${bare}`)])];
+}
+
 async function findOrMakeClient(admin: Admin, c: TrackerContract, actor: Actor): Promise<{ id: string; made: boolean }> {
   const ref = c.customer.ref?.trim() || null;
   if (ref) {
@@ -204,8 +218,13 @@ async function findOrMakeClient(admin: Admin, c: TrackerContract, actor: Actor):
     const { data } = await admin.from("snagging_clients").select("id").ilike("email", c.customer.email).order("created_at").limit(1).maybeSingle<Row>();
     if (data?.id) return { id: String(data.id), made: false };
   }
-  const { data: named } = await admin.from("snagging_clients").select("id").ilike("name", c.customer.name.replace(/[%_\\]/g, (m) => `\\${m}`)).limit(2);
-  if ((named ?? []).length === 1) return { id: String((named as Row[])[0].id), made: false };
+  /* The exact name, else the same name with or without a title: the tracker's
+     "BILAL MANSOOR" is the portal's "Mr. Bilal Mansoor" (4 Dec 2026 import). */
+  for (const name of nameVariants(c.customer.name)) {
+    const { data: named } = await admin.from("snagging_clients").select("id").ilike("name", name.replace(/[%_\\]/g, (m) => `\\${m}`)).limit(2);
+    if ((named ?? []).length === 1) return { id: String((named as Row[])[0].id), made: false };
+    if ((named ?? []).length > 1) break;
+  }
 
   const { data, error } = await admin
     .from("snagging_clients")
@@ -348,7 +367,7 @@ export async function importTrackerContracts(
       const client = await findOrMakeClient(admin, c, actor);
       await settleClientProfile(admin, client.id, c, actor, client.made, notes);
       const propertyId = await findOrMakeProperty(admin, client.id, c, actor);
-      const ownerId = (c.handler && opts.owners[c.handler]) || actor.id;
+      const ownerId = opts.owners[c.handler ?? NO_HANDLER] || actor.id;
 
       let renewsId: string | null = null;
       if (c.renewsIndex !== null) {
@@ -404,6 +423,10 @@ export async function importTrackerContracts(
         .single<Row>();
       if (subError) throw new Error(`Proposal record not saved: ${subError.message}`);
       made.submission = String(sub.id);
+      /* The number the database gave it goes in the form data too: the proposal pages and documents read it there (as amendments.ts does). */
+      const numbered = { ...customerJson, proposalNumber: String(sub.proposal_number) };
+      const { error: numberError } = await admin.from("amc_submissions").update({ customer: numbered }).eq("id", made.submission);
+      if (numberError) throw new Error(`Proposal number not saved: ${numberError.message}`);
 
       const now = new Date().toISOString();
       const { data: contract, error: contractError } = await admin
@@ -412,7 +435,7 @@ export async function importTrackerContracts(
           submission_id: made.submission,
           proposal_number: String(sub.proposal_number),
           status,
-          customer: customerJson,
+          customer: numbered,
           property: propertyJson,
           customer_name: c.customer.name,
           customer_ref: c.customer.ref,

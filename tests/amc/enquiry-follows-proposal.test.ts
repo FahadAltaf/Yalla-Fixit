@@ -96,7 +96,7 @@ test("the reason on a Lost enquiry can be corrected, from the configured list, a
   assert.match(fn, /eventType: STATUS_CHANGED_EVENT/);
   const route = read("app/api/amc-enquiries/[enquiryId]/stage/route.ts");
   assert.match(route, /export async function PUT[\s\S]*requireEnquiryAccess\(ActionType\.EDIT\)[\s\S]*lostReasonEditSchema/);
-  const page = read("components/dashboard/extensions/amc-contracts/enquiries/enquiry-detail.tsx");
+  const page = read("components/amc/contracts/enquiries/enquiry-detail.tsx");
   assert.match(page, /canEdit \? \(\s*<AlertAction>[\s\S]*setDialog\("lost-reason"\)[\s\S]*Edit reason/);
   assert.match(page, /enquiriesService\.editLostReason\(e\.id, input\)/);
 });

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import Image from "next/image";
 import { CalendarCheck, CalendarClock, CheckCircle2, Clock, FileUp, KeyRound, Link2Off, Loader2, MapPin, Phone, ShieldCheck, Wrench } from "lucide-react";
 
-import { DatePickerField } from "@/components/dashboard/extensions/amc/components/date-picker-field";
+import { DatePickerField } from "@/components/amc/components/date-picker-field";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";

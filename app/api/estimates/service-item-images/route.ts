@@ -14,7 +14,7 @@ import { ActionType, ResourceType } from "@/types/types";
 async function gate() {
   return requireResourceAccess(ResourceType.EXTENSIONS, ActionType.VIEW);
 }
-import { ServiceItemImage } from "@/components/dashboard/extensions/quotation-templates/quotation-templates";
+import { ServiceItemImage } from "@/components/quotations/quotation-templates";
 
 const querySchema = z.object({
   quotationId: z.string().trim().min(1),

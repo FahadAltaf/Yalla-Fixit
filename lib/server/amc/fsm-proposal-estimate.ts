@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { after } from "next/server";
 
-import { getAmcSettingsDefaults, mergeAmcSettings } from "@/components/dashboard/extensions/amc/amc-settings";
+import { getAmcSettingsDefaults, mergeAmcSettings } from "@/components/amc/amc-settings";
 import {
   contractLineDescription,
   estimateReached,

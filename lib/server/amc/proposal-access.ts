@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 
-import { canApproveAmc } from "@/components/dashboard/extensions/amc/amc-settings";
-import { canUseAmc } from "@/components/dashboard/extensions/amc/amc-constants";
+import { canApproveAmc } from "@/components/amc/amc-settings";
+import { canUseAmc } from "@/components/amc/amc-constants";
 import { hasResourceAction } from "@/lib/role-permissions";
 import { readAmcSettings } from "@/lib/server/amc/settings";
 import { viewerDecidesStep } from "@/lib/server/amc/approval-ladder";

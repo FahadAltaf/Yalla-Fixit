@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 
-import { FinanceWorkOrdersPage } from "@/components/dashboard/finance/work-orders-page";
+import { FinanceWorkOrdersPage } from "@/components/finance/work-orders-page";
 
 export const metadata: Metadata = {
   title: "Ready to invoice (Operations) | Finance",

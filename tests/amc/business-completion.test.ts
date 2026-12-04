@@ -23,8 +23,8 @@ import { AMC_PHOTOS_PER_ASSESSMENT, checkPhotoRemoval, checkPhotoUpload, detectI
 import { looksLikePlaceholderContact, signedCommitments } from "@/lib/amc/commitments";
 import { computeAmcPricing } from "@/lib/amc/pricing";
 import { priceSubmission, submittableProblem } from "@/lib/server/amc/pricing";
-import { getAmcSettingsDefaults } from "@/components/dashboard/extensions/amc/amc-settings";
-import type { AmcSubmission } from "@/components/dashboard/extensions/amc/amc-types";
+import { getAmcSettingsDefaults } from "@/components/amc/amc-settings";
+import type { AmcSubmission } from "@/components/amc/amc-types";
 
 import { fakeSupabase } from "./fake-supabase";
 

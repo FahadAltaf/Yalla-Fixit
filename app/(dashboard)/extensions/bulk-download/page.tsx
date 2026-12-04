@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 
-import { ExtensionsPageClient } from "@/components/dashboard/extensions/bulk-download";
+import { ExtensionsPageClient } from "@/components/work-orders/bulk-download";
 
 const baseUrl = process.env.NEXT_PUBLIC_APP_URL ?? "";
 const title = "Bulk download | Extensions";

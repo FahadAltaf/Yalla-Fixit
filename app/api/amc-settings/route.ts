@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 
-import { amcSettingsOverridesSchema } from "@/components/dashboard/extensions/amc/amc-settings";
-import { describeSettingsChanges } from "@/components/dashboard/extensions/amc/amc-settings-changes";
+import { amcSettingsOverridesSchema } from "@/components/amc/amc-settings";
+import { describeSettingsChanges } from "@/components/amc/amc-settings-changes";
 import { isAdminUser } from "@/lib/role-permissions";
 import {
   diffSettingsKeys,
@@ -13,7 +13,7 @@ import {
   readAmcSettingsOverrides,
   writeAmcSettingsOverrides,
 } from "@/lib/server/amc/settings";
-import { canUseAmc } from "@/components/dashboard/extensions/amc/amc-constants";
+import { canUseAmc } from "@/components/amc/amc-constants";
 import { createAdminServerClient } from "@/lib/supabase/supabase-helpers";
 import { getAuthenticatedUserAccess } from "@/lib/server/user-access";
 

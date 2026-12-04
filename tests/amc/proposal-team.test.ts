@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { canApproveAmc } from "@/components/dashboard/extensions/amc/amc-settings";
+import { canApproveAmc } from "@/components/amc/amc-settings";
 import { proposalRights, type ProposalViewerRoles } from "@/lib/amc/proposal-team";
 
 /* DEV-368 (20 Nov 2026 review): proposals are visible to the team by role, and a colleague can take one over. */

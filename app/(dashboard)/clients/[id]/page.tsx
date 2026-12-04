@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
-import { ClientDetail } from "@/components/dashboard/clients/client-detail";
-import { NoPageAccess } from "@/components/dashboard/snagging/no-page-access";
+import { ClientDetail } from "@/components/clients/client-detail";
+import { NoPageAccess } from "@/components/snagging/no-page-access";
 import { canSeeClientsPage } from "@/lib/server/clients/page-access";
 
 export const metadata: Metadata = {

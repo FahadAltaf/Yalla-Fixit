@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
-import { MyCompliancePage } from "@/components/dashboard/reports/my-compliance-page";
+import { MyCompliancePage } from "@/components/reports/my-compliance-page";
 import { REPORTS_ENABLED } from "@/lib/reports/enabled";
 
 export const metadata: Metadata = {

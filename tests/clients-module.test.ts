@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 
-import { getNavData } from "@/components/dashboard-layout/menu-items";
+import { getNavData } from "@/components/layout/menu-items";
 import { checkRouteAccess } from "@/components/auth/check-route-access";
 import { clientHref, clientsAccess } from "@/lib/clients/access";
 import { contactProblem, readContactInput } from "@/lib/clients/client-input";
@@ -72,7 +72,7 @@ test("the old addresses forward to the Clients module, the client's tab kept", (
 });
 
 test("both Clients permissions stay on the Permissions screen, each under its module", async () => {
-  const { RESOURCE_ACTIONS, RESOURCE_PARENT } = await import("@/components/dashboard/permissions/constants");
+  const { RESOURCE_ACTIONS, RESOURCE_PARENT } = await import("@/components/permissions/constants");
   assert.deepEqual(RESOURCE_ACTIONS[ResourceType.AMC_CLIENTS], [ActionType.VIEW]);
   assert.deepEqual(RESOURCE_ACTIONS[ResourceType.SNAGGING_CLIENTS], [ActionType.VIEW]);
   assert.equal(RESOURCE_PARENT[ResourceType.AMC_CLIENTS], ResourceType.AMC);
@@ -86,7 +86,7 @@ test("the Clients pages ask about the Clients permission on the server", () => {
 });
 
 test("the row menu offers only Open client and Edit client", () => {
-  const src = read("components/dashboard/clients/clients-page.tsx");
+  const src = read("components/clients/clients-page.tsx");
   const menu = src.slice(src.indexOf("<DropdownMenuContent"), src.indexOf("</DropdownMenuContent>"));
   const items = [...menu.matchAll(/<DropdownMenuItem[\s\S]*?<\/DropdownMenuItem>/g)].map((m) => m[0].slice(m[0].lastIndexOf("/>") + 2).replace(/<[^>]+>/g, "").trim());
   assert.deepEqual(items, ["Open client", "Edit client"]);
@@ -105,8 +105,8 @@ test("one Edit client: what a client needs to be saved, in FSM or the portal", (
 });
 
 test("AMC's Edit client everywhere is the Clients module's", () => {
-  assert.match(read("components/dashboard/extensions/amc-contracts/edit-client-dialog.tsx"), /<ClientDialog\b/);
-  const detail = read("components/dashboard/extensions/amc-contracts/customer-property-views.tsx");
+  assert.match(read("components/amc/contracts/edit-client-dialog.tsx"), /<ClientDialog\b/);
+  const detail = read("components/amc/contracts/customer-property-views.tsx");
   assert.match(detail, /<ClientDialog\b/);
   assert.doesNotMatch(detail, /updateCustomer\(/, "the client page no longer saves around Zoho FSM");
 });

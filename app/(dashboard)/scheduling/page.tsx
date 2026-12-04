@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { listTechniciansForViewer } from "@/lib/server/scheduling-technicians";
 import { refreshTechniciansIfStale } from "@/lib/server/zoho/service-resources";
-import DailyScheduleDashboard from "@/components/dashboard/scheduling/daily-schedule";
+import DailyScheduleDashboard from "@/components/scheduling/daily-schedule";
 
 const baseUrl = process.env.NEXT_PUBLIC_APP_URL ?? "";
 const title = "Daily Schedule | Scheduling";

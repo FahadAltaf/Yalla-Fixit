@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Archive } from "lucide-react";
 
-import { FinanceWorkOrderPage } from "@/components/dashboard/finance/work-order-page";
+import { FinanceWorkOrderPage } from "@/components/finance/work-order-page";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 

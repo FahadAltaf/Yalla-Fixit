@@ -5,7 +5,7 @@ import {
   getAmcSettingsDefaults,
   mergeAmcSettings,
   type AmcSettings,
-} from "@/components/dashboard/extensions/amc/amc-settings";
+} from "@/components/amc/amc-settings";
 
 /**
  * What the client's link (app/api/amc/[token]) may return, built field by

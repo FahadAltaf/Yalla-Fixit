@@ -18,8 +18,8 @@ import { AMC_TEMPLATE_DEFINITIONS, templatesConfigSchema, templateText } from "@
 import { normalizeUaePhone, renderTemplate, templatePlaceholders, whatsAppLink } from "@/lib/amc/templates";
 import { AMC_ROLE_TEMPLATES, missingTemplateRows, templateRows } from "@/lib/amc/role-templates";
 import { canCorrectUsage, type AmcActor } from "@/lib/amc/access";
-import { canUseAmc, canViewAmcConfig } from "@/components/dashboard/extensions/amc/amc-constants";
-import { RESOURCE_ACTIONS } from "@/components/dashboard/permissions/constants";
+import { canUseAmc, canViewAmcConfig } from "@/components/amc/amc-constants";
+import { RESOURCE_ACTIONS } from "@/components/permissions/constants";
 import { isScheduledJobRequest } from "@/lib/server/amc/jobs";
 import { escalationRecipients } from "@/lib/server/amc/todos";
 import { ActionType, ResourceType, type User } from "@/types/types";

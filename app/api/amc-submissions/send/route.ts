@@ -10,13 +10,13 @@ import { proposalValidUntil } from "@/lib/amc/proposal-rules";
 import { contractShareTexts, proposalShareTexts, recordSend, whatsappMessages } from "@/lib/server/amc/proposal-share";
 import { contractSent } from "@/lib/server/amc/contract-lifecycle";
 import { ensureProposalFsmNumber, queueProposalEstimateStatus } from "@/lib/server/amc/fsm-proposal-estimate";
-import { canUseAmc } from "@/components/dashboard/extensions/amc/amc-constants";
-import { canApproveAmc } from "@/components/dashboard/extensions/amc/amc-settings";
+import { canUseAmc } from "@/components/amc/amc-constants";
+import { canApproveAmc } from "@/components/amc/amc-settings";
 import { proposalRights } from "@/lib/amc/proposal-team";
 import { proposalViewerRoles } from "@/lib/server/amc/proposal-roles";
 import { hasResourceAction } from "@/lib/role-permissions";
 import { ActionType, ResourceType } from "@/types/types";
-import { contractTermMonths, termFeeLabel } from "@/components/dashboard/extensions/amc/amc-date-utils";
+import { contractTermMonths, termFeeLabel } from "@/components/amc/amc-date-utils";
 import { linkTokenExpiry, mintLinkToken } from "@/lib/server/link-token";
 import { sendEmail } from "@/lib/server/send-email";
 import { clientEmailHtml, escapeEmailHtml } from "@/lib/email-brand";
@@ -34,7 +34,7 @@ import { toFils } from "@/lib/amc/pricing";
 import {
   getAmcSettingsDefaults,
   mergeAmcSettings,
-} from "@/components/dashboard/extensions/amc/amc-settings";
+} from "@/components/amc/amc-settings";
 
 /**
  * Sending a document to the client (FR5.4, FR5.6).

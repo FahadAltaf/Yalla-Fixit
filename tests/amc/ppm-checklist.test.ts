@@ -215,8 +215,8 @@ test("the job sheet, photos, phone and report are wired to the checklist", () =>
   assert.match(sync, /checklistItemId: m\.payload\.checklist_item_id/);
   assert.match(read("lib/amc/mobile-sync.ts"), /checklist_item_id: uuid\.nullable\(\)\.optional\(\)/);
 
-  assert.match(read("components/dashboard/extensions/amc-contracts/contract-detail.tsx"), /<ContractChecklists contractId=\{contract\.id\} \/>/);
-  assert.match(read("components/dashboard/extensions/amc/configuration/amc-configuration-page.tsx"), /<PpmChecklistTemplates \/>/);
+  assert.match(read("components/amc/contracts/contract-detail.tsx"), /<ContractChecklists contractId=\{contract\.id\} \/>/);
+  assert.match(read("components/amc/configuration/amc-configuration-page.tsx"), /<PpmChecklistTemplates \/>/);
   /* The contract's list is changed by whoever changes its schedule. */
   assert.match(read("app/api/amc-contracts/[id]/checklists/route.ts"), /requireManagedContract\(gate, id, "write"\)/);
 });

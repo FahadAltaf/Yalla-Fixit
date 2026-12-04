@@ -1,5 +1,5 @@
-import { PillTabsSkeleton } from "@/components/dashboard/snagging/route-skeletons";
-import { FieldsSkeleton, HeadingSkeleton, SectionSkeleton } from "@/components/dashboard/shared/kaizen-states";
+import { PillTabsSkeleton } from "@/components/snagging/route-skeletons";
+import { FieldsSkeleton, HeadingSkeleton, SectionSkeleton } from "@/components/shared/kaizen-states";
 
 /** AMC configuration while it loads: heading, its tabs, then the first section (26 Nov 2026: its own, not AMC settings'). */
 export default function Loading() {

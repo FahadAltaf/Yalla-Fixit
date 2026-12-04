@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
-import { HeadingSkeleton } from "@/components/dashboard/shared/kaizen-states";
-import { AmcAccessGate } from "@/components/dashboard/extensions/amc/amc-access-gate";
-import { AmcSettingsPage } from "@/components/dashboard/extensions/amc/amc-settings-page";
+import { HeadingSkeleton } from "@/components/shared/kaizen-states";
+import { AmcAccessGate } from "@/components/amc/amc-access-gate";
+import { AmcSettingsPage } from "@/components/amc/amc-settings-page";
 
 export const metadata: Metadata = {
   title: "AMC wording | Settings",

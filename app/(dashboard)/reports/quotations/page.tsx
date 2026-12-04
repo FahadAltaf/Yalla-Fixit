@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 
-import { QuotationSummaryPage } from "@/components/dashboard/reports/quotation-summary-page";
+import { QuotationSummaryPage } from "@/components/reports/quotation-summary-page";
 
 export const metadata: Metadata = {
   title: "Quotation summary | Reports",

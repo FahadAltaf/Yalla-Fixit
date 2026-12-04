@@ -1,4 +1,4 @@
-import { TablePageSkeleton } from "@/components/dashboard/snagging/route-skeletons";
+import { TablePageSkeleton } from "@/components/snagging/route-skeletons";
 
 /** FSM mapping while the page loads: heading, figures, then the table card. */
 export default function Loading() {

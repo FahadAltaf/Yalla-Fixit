@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
-import WorkforcePeople from "@/components/dashboard/workforce/people";
-import { NoPageAccess } from "@/components/dashboard/snagging/no-page-access";
+import WorkforcePeople from "@/components/workforce/people";
+import { NoPageAccess } from "@/components/snagging/no-page-access";
 import { listTechniciansForViewer } from "@/lib/server/scheduling-technicians";
 import { workforceAccess } from "@/lib/server/workforce/access";
 import { refreshTechniciansIfStale } from "@/lib/server/zoho/service-resources";

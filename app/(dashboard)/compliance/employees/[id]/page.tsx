@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
-import EmployeeRecordView from "@/components/dashboard/compliance/employee-record";
-import { NoPageAccess } from "@/components/dashboard/snagging/no-page-access";
+import EmployeeRecordView from "@/components/compliance/employee-record";
+import { NoPageAccess } from "@/components/snagging/no-page-access";
 import { canSeeCompliancePage } from "@/lib/server/compliance/access";
 import { RECORD_ROSTER_MAX_AGE_MS, refreshRosterIfOlderThan } from "@/lib/server/compliance/roster";
 

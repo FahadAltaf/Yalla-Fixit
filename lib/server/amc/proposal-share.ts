@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import type { AmcSettings } from "@/components/dashboard/extensions/amc/amc-settings";
+import type { AmcSettings } from "@/components/amc/amc-settings";
 import { fillTemplate, whatsappUrl } from "@/lib/amc/approval-ladder";
 import type { AmcConfig } from "@/lib/amc/config";
 import { firstInstalment } from "@/lib/amc/contract-lifecycle";

@@ -7,8 +7,8 @@ import { saveAs } from "file-saver";
 import {
   generateQuotationDocxBlob,
   generateQuotationPDFBlob,
-} from "@/components/dashboard/extensions/quotation-templates/pdf-utils";
-import { YallaClassicTemplate } from "@/components/dashboard/extensions/quotation-templates/templates/YallaClassicTemplate";
+} from "@/components/quotations/pdf-utils";
+import { YallaClassicTemplate } from "@/components/quotations/templates/YallaClassicTemplate";
 import {
   SNAGGING_QUOTATION_SECTION_STYLE,
   snaggingQuoteToTemplateData,
@@ -20,7 +20,7 @@ import {
   ClientDownloadMenu,
   FitToWidth,
   type ClientFileFormat,
-} from "@/components/client-document/client-document-shell";
+} from "@/components/shared/client-document/client-document-shell";
 import { formatCurrencyAED } from "@/lib/format-currency";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";

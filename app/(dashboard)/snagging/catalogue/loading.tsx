@@ -1,4 +1,4 @@
-import { TablePageSkeleton } from "@/components/dashboard/snagging/route-skeletons";
+import { TablePageSkeleton } from "@/components/snagging/route-skeletons";
 
 /** The defect catalogue table while it loads. */
 export default function SnaggingCatalogueLoading() {

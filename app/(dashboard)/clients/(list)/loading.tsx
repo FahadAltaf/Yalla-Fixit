@@ -1,4 +1,4 @@
-import { TablePageSkeleton } from "@/components/dashboard/snagging/route-skeletons";
+import { TablePageSkeleton } from "@/components/snagging/route-skeletons";
 
 /** The clients table while the route loads. */
 export default function ClientsLoading() {

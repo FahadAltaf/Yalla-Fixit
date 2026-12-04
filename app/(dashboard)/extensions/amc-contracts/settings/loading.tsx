@@ -1,4 +1,4 @@
-import { FieldsSkeleton, HeadingSkeleton, SectionSkeleton } from "@/components/dashboard/shared/kaizen-states";
+import { FieldsSkeleton, HeadingSkeleton, SectionSkeleton } from "@/components/shared/kaizen-states";
 
 /** Operations settings while they load: the two forms, then the checklist. */
 export default function AmcOpsSettingsLoading() {

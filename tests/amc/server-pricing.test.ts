@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 
 import { priceSubmission, submittableProblem } from "@/lib/server/amc/pricing";
 import { amcServiceRowsInputSchema } from "@/lib/amc/pricing";
-import { getAmcSettingsDefaults } from "@/components/dashboard/extensions/amc/amc-settings";
+import { getAmcSettingsDefaults } from "@/components/amc/amc-settings";
 
 const settings = getAmcSettingsDefaults();
 
@@ -90,8 +90,8 @@ test("submit needs a ticked service and a base price on every ticked row", () =>
 
 /* Merge of main (Nov 2026): Scope of Works Library frequencies and custom services. */
 test("weekly and manpower services are charged per week and per month, on the server as in the wizard", async () => {
-  const { AMC_SERVICES } = await import("@/components/dashboard/extensions/amc/amc-constants");
-  const { calculateAmcTotals } = await import("@/components/dashboard/extensions/amc/amc-pricing");
+  const { AMC_SERVICES } = await import("@/components/amc/amc-constants");
+  const { calculateAmcTotals } = await import("@/components/amc/amc-pricing");
   const weekly = settings.services.find((s) => s.frequencyType === "weekly" && (!s.unitTypes || s.unitTypes.includes("villa")));
   const manpower = settings.services.find((s) => s.frequencyType === "manpower" && (!s.unitTypes || s.unitTypes.includes("villa")));
   assert.ok(weekly && manpower, "the library has a weekly and a manpower service offered on villas");
@@ -106,7 +106,7 @@ test("weekly and manpower services are charged per week and per month, on the se
   if (!refused.ok) assert.match(refused.error, /Not offered/);
   /* The charging itself is unchanged: per week and per month, as the wizard works it out. */
   const wizard = calculateAmcTotals({
-    ...(await import("@/components/dashboard/extensions/amc/amc-constants")).getDefaultFormValues(),
+    ...(await import("@/components/amc/amc-constants")).getDefaultFormValues(),
     unitType: "villa",
     serviceRows: rows.map((r) => ({ ...r, free: false })),
     discountPercent: 0,

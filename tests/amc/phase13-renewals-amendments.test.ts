@@ -20,7 +20,7 @@ import {
   renewedOutcome,
   type RenewalFacts,
 } from "@/lib/amc/renewal-outcomes";
-import { RESOURCE_PARENT } from "@/components/dashboard/permissions/constants";
+import { RESOURCE_PARENT } from "@/components/permissions/constants";
 import { ResourceType } from "@/types/types";
 
 /* Phase 13 of the BRD v0.3 plan: renewals, outcomes, amendments and termination (DEV-415, 416, 417, to-do 7). */

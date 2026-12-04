@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 
 import { amcServiceRowInputSchema, computeAmcPricing } from "@/lib/amc/pricing";
 import { priceSubmission, submittableProblem } from "@/lib/server/amc/pricing";
-import { getAmcSettingsDefaults, mergeAmcSettings } from "@/components/dashboard/extensions/amc/amc-settings";
+import { getAmcSettingsDefaults, mergeAmcSettings } from "@/components/amc/amc-settings";
 
 /*
   The client's October 2026 proposal changes (merged from main), carried

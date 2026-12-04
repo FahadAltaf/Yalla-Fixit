@@ -1,11 +1,11 @@
 import { NextResponse } from "next/server";
 
-import { canUseAmc } from "@/components/dashboard/extensions/amc/amc-constants";
-import { canApproveAmc } from "@/components/dashboard/extensions/amc/amc-settings";
+import { canUseAmc } from "@/components/amc/amc-constants";
+import { canApproveAmc } from "@/components/amc/amc-settings";
 import type {
   AmcPendingApproval,
   AmcPendingApprovalsResponse,
-} from "@/components/dashboard/extensions/amc/amc-types";
+} from "@/components/amc/amc-types";
 import { readAmcSettings } from "@/lib/server/amc/settings";
 import { pendingForApprover } from "@/lib/server/amc/approval-ladder";
 import { hasResourceAction } from "@/lib/role-permissions";

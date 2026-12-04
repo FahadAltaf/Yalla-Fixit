@@ -3,11 +3,11 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
-import { computeAmcData, formatPaymentLabel } from "@/components/dashboard/extensions/amc/amc-pricing";
-import { getAmcSettingsDefaults } from "@/components/dashboard/extensions/amc/amc-settings";
-import { formDataToSubmissionPayload, submissionToFormData } from "@/components/dashboard/extensions/amc/amc-submission-mapper";
-import { isAmcSubmissionEditable, type AmcSubmission } from "@/components/dashboard/extensions/amc/amc-types";
-import { getDefaultFormValues } from "@/components/dashboard/extensions/amc/amc-constants";
+import { computeAmcData, formatPaymentLabel } from "@/components/amc/amc-pricing";
+import { getAmcSettingsDefaults } from "@/components/amc/amc-settings";
+import { formDataToSubmissionPayload, submissionToFormData } from "@/components/amc/amc-submission-mapper";
+import { isAmcSubmissionEditable, type AmcSubmission } from "@/components/amc/amc-types";
+import { getDefaultFormValues } from "@/components/amc/amc-constants";
 import { AMC_CONFIG_DEFAULTS } from "@/lib/amc/config";
 import {
   allowedPaymentPlans,

@@ -1,9 +1,9 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 
-import { CallOutsPage } from "@/components/dashboard/extensions/amc-contracts/call-outs-page";
-import { HeadingSkeleton } from "@/components/dashboard/shared/kaizen-states";
-import { NoPageAccess } from "@/components/dashboard/snagging/no-page-access";
+import { CallOutsPage } from "@/components/amc/contracts/call-outs-page";
+import { HeadingSkeleton } from "@/components/shared/kaizen-states";
+import { NoPageAccess } from "@/components/snagging/no-page-access";
 import { canSeeAmcPage } from "@/lib/server/amc/page-access";
 import { ResourceType } from "@/types/types";
 

@@ -3,9 +3,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { proposalRights } from "@/lib/amc/proposal-team";
 import { proposalViewerRoles } from "@/lib/server/amc/proposal-roles";
 
-import { canUseAmc } from "@/components/dashboard/extensions/amc/amc-constants";
-import { canApproveAmc } from "@/components/dashboard/extensions/amc/amc-settings";
-import type { AmcHistoryEvent } from "@/components/dashboard/extensions/amc/amc-types";
+import { canUseAmc } from "@/components/amc/amc-constants";
+import { canApproveAmc } from "@/components/amc/amc-settings";
+import type { AmcHistoryEvent } from "@/components/amc/amc-types";
 import { readAmcSettings } from "@/lib/server/amc/settings";
 import { hasResourceAction } from "@/lib/role-permissions";
 import { getAuthenticatedUserAccess } from "@/lib/server/user-access";

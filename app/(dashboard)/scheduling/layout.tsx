@@ -1,4 +1,4 @@
-import SchedulingShell from "@/components/dashboard/scheduling/scheduling-shell";
+import SchedulingShell from "@/components/scheduling/scheduling-shell";
 
 // The Scheduling module's frame, shared by its routes (the board and the
 // wall display). No section sidebar since 2 Nov: Daily Schedule is the only

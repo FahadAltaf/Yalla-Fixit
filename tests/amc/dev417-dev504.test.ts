@@ -34,12 +34,12 @@ test("DEV-417: no screen or route still says a contract needs two people", () =>
   for (const file of [
     "app/api/amc-contracts/[id]/cancel/route.ts",
     "app/api/amc-contracts/[id]/lifecycle/route.ts",
-    "components/dashboard/extensions/amc-contracts/contract-detail.tsx",
-    "components/dashboard/extensions/amc-contracts/contract-amendments-panel.tsx",
+    "components/amc/contracts/contract-detail.tsx",
+    "components/amc/contracts/contract-amendments-panel.tsx",
   ]) {
     assert.doesNotMatch(read(file), /needs two people|who is not you|Nobody ends a contract alone/, file);
   }
-  const panel = read("components/dashboard/extensions/amc-contracts/contract-amendments-panel.tsx");
+  const panel = read("components/amc/contracts/contract-amendments-panel.tsx");
   assert.match(panel, /Approve and apply now/);
   assert.match(panel, /decideNow: true/);
 });

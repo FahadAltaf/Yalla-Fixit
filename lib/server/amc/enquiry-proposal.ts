@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { servicesForProperty } from "@/components/dashboard/extensions/amc/amc-settings";
-import { defaultFrequencyFor } from "@/components/dashboard/extensions/amc/amc-pricing";
+import { servicesForProperty } from "@/components/amc/amc-settings";
+import { defaultFrequencyFor } from "@/components/amc/amc-pricing";
 import type { AmcConfig } from "@/lib/amc/config";
 import { todayInDubai } from "@/lib/amc/contracts";
 import { CLOSED_STAGES, siteVisitRequired } from "@/lib/amc/enquiries";
@@ -15,7 +15,7 @@ import { priceSubmission } from "@/lib/server/amc/pricing";
 import { proposalRateCard } from "@/lib/server/amc/rate-card";
 import { snapToCardFrequencies } from "@/lib/amc/rate-card";
 import { readAmcSettings } from "@/lib/server/amc/settings";
-import { isFrequencyEditable } from "@/components/dashboard/extensions/amc/amc-constants";
+import { isFrequencyEditable } from "@/components/amc/amc-constants";
 
 /**
  * "Create proposal" from an enquiry (BRD 5.4, DEV-365): a draft in AMC

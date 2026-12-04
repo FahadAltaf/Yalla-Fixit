@@ -15,7 +15,7 @@ import {
 } from "@/lib/server/finance/fsm-sync/mappers";
 import { FSM_BASE_URL, fsmAuthHeaders, getFsmAccessToken } from "@/lib/server/zoho/fsm-client";
 import { ACTIVE_CLIENT_STATUS, buildDisplayNamer, TECHNICIAN_PROFILES, type Resource, type ZohoUser } from "@/lib/server/zoho/service-resources";
-import type { QuotationData } from "@/components/dashboard/extensions/quotation-templates/quotation-templates";
+import type { QuotationData } from "@/components/quotations/quotation-templates";
 import { mapToQuotationData } from "@/lib/quotations/estimate-quotation-data";
 import { readAllRows } from "@/lib/server/snagging/read-all";
 

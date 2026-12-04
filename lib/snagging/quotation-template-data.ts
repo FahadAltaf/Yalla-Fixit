@@ -1,5 +1,5 @@
-import type { QuotationData } from "@/components/dashboard/extensions/quotation-templates/quotation-templates";
-import type { QuotationSectionStyle } from "@/components/dashboard/extensions/quotation-templates/templates/YallaClassicTemplate";
+import type { QuotationData } from "@/components/quotations/quotation-templates";
+import type { QuotationSectionStyle } from "@/components/quotations/templates/YallaClassicTemplate";
 
 /**
  * How a snagging quotation sets its Scope of Work, Terms and Bank Details

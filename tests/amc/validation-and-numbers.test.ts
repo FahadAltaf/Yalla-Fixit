@@ -9,7 +9,7 @@ import {
 } from "@/lib/server/amc/public-dto";
 import { formatProposalNumber, legacyFormatProposalNumber } from "@/lib/amc/proposal-number";
 import { findPlaceholders, printedAmcText } from "@/lib/amc/placeholders";
-import { getAmcSettingsDefaults } from "@/components/dashboard/extensions/amc/amc-settings";
+import { getAmcSettingsDefaults } from "@/components/amc/amc-settings";
 
 /* --------------------------- client decisions --------------------------- */
 

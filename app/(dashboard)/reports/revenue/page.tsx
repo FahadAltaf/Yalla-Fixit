@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 
-import { RevenuePage } from "@/components/dashboard/reports/revenue-page";
+import { RevenuePage } from "@/components/reports/revenue-page";
 
 export const metadata: Metadata = {
   title: "Revenue | Reports",

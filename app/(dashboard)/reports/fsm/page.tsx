@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 
-import { FsmReportsPage, type FsmReportLink } from "@/components/dashboard/reports/fsm-reports-page";
+import { FsmReportsPage, type FsmReportLink } from "@/components/reports/fsm-reports-page";
 import { hasResourceAction } from "@/lib/role-permissions";
 import { readReportingSettings } from "@/lib/server/reporting/settings";
 import { getAuthenticatedUserAccess } from "@/lib/server/user-access";

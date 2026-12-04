@@ -12,7 +12,7 @@ import {
   type AmendmentRequest,
   type AmendmentStatus,
 } from "@/lib/amc/amendments";
-import { servicesForProperty } from "@/components/dashboard/extensions/amc/amc-settings";
+import { servicesForProperty } from "@/components/amc/amc-settings";
 import type { AmcConfig } from "@/lib/amc/config";
 import { addMonths, includedQuantityFor, termMonthsBetween, todayInDubai } from "@/lib/amc/contracts";
 import { PLANNABLE_STATUSES, addDays, firstWorkingDay } from "@/lib/amc/ppm";

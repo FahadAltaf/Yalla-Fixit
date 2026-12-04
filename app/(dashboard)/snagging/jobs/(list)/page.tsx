@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
-import JobsTable from "@/components/dashboard/snagging/jobs-table";
-import { HeadingSkeleton } from "@/components/dashboard/shared/kaizen-states";
+import JobsTable from "@/components/snagging/jobs-table";
+import { HeadingSkeleton } from "@/components/shared/kaizen-states";
 import { listJobs } from "@/lib/server/snagging/job-list";
 import { canSeeSnaggingPage } from "@/lib/server/snagging/page-access";
-import { NoPageAccess } from "@/components/dashboard/snagging/no-page-access";
+import { NoPageAccess } from "@/components/snagging/no-page-access";
 import { ResourceType } from "@/types/types";
 import { firstJobsPageParams } from "@/lib/snagging/job-filters";
 import { createAdminServerClient } from "@/lib/supabase/supabase-helpers";

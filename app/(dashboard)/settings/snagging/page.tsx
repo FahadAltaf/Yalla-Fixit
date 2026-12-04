@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 
-import PricingSettings from "@/components/dashboard/snagging/pricing-settings";
+import PricingSettings from "@/components/snagging/pricing-settings";
 
 export const metadata: Metadata = {
   title: "Snagging settings | Property Care Snagging",

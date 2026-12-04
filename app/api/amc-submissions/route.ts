@@ -8,7 +8,7 @@ import { hasResourceAction, isAdminUser } from "@/lib/role-permissions";
 import { recordAmcAudit } from "@/lib/server/amc/audit";
 import { proposalRights, proposalTeamActs, proposalTeamSees } from "@/lib/amc/proposal-team";
 import { proposalViewerRoles } from "@/lib/server/amc/proposal-roles";
-import { canApproveAmc } from "@/components/dashboard/extensions/amc/amc-settings";
+import { canApproveAmc } from "@/components/amc/amc-settings";
 import { readAmcSettings } from "@/lib/server/amc/settings";
 import { priceSubmission, stampRateOverrides } from "@/lib/server/amc/pricing";
 import { canDecideProposal } from "@/lib/amc/workflow";
@@ -16,11 +16,11 @@ import {
   amcServiceRowsInputSchema,
   discountPercentSchema,
 } from "@/lib/amc/pricing";
-import { canUseAmc } from "@/components/dashboard/extensions/amc/amc-constants";
+import { canUseAmc } from "@/components/amc/amc-constants";
 import {
   AMC_STATUSES,
   isAmcSubmissionEditable,
-} from "@/components/dashboard/extensions/amc/amc-types";
+} from "@/components/amc/amc-types";
 import { likeTerm, pageParams } from "@/lib/server/snagging/search";
 import { todayInDubai } from "@/lib/amc/contracts";
 import { UNIT_TYPES } from "@/lib/amc/client-profile";
@@ -42,7 +42,7 @@ import type {
   AmcDocumentType,
   AmcSubmission,
   AmcSubmissionStatus,
-} from "@/components/dashboard/extensions/amc/amc-types";
+} from "@/components/amc/amc-types";
 
 const DOCUMENT_TYPES = ["proposal", "contract"] as const;
 

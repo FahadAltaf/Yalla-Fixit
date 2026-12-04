@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
-import NewEmployee from "@/components/dashboard/compliance/new-employee";
-import { NoPageAccess } from "@/components/dashboard/snagging/no-page-access";
+import NewEmployee from "@/components/compliance/new-employee";
+import { NoPageAccess } from "@/components/snagging/no-page-access";
 import { canSeeCompliancePage } from "@/lib/server/compliance/access";
 import { LIST_ROSTER_MAX_AGE_MS, refreshRosterIfOlderThan } from "@/lib/server/compliance/roster";
 import { ActionType, ResourceType } from "@/types/types";

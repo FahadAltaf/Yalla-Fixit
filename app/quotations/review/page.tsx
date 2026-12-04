@@ -3,8 +3,8 @@
 import { AlertCircle, AlertTriangle, CheckCircle2, Clock, XCircle } from "lucide-react";
 import { saveAs } from "file-saver";
 
-import { QuotationData } from "@/components/dashboard/extensions/quotation-templates/quotation-templates";
-import { YallaClassicTemplate } from "@/components/dashboard/extensions/quotation-templates/templates/YallaClassicTemplate";
+import { QuotationData } from "@/components/quotations/quotation-templates";
+import { YallaClassicTemplate } from "@/components/quotations/templates/YallaClassicTemplate";
 import { ActionSection } from "./ActionSection";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -16,15 +16,15 @@ import {
   ClientDownloadMenu,
   FitToWidth,
   type ClientFileFormat,
-} from "@/components/client-document/client-document-shell";
+} from "@/components/shared/client-document/client-document-shell";
 import {
   generateQuotationDocxBlob,
   generateQuotationPDFBlob,
-} from "@/components/dashboard/extensions/quotation-templates/pdf-utils";
+} from "@/components/quotations/pdf-utils";
 import {
   quotationDisplayNumber,
   quotationFigures,
-} from "@/components/dashboard/extensions/quotation-templates/quotation-figures";
+} from "@/components/quotations/quotation-figures";
 import { formatCurrencyAED } from "@/lib/format-currency";
 
 

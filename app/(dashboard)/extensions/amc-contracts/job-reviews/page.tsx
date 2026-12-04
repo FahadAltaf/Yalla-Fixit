@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
-import { JobReviewsPage } from "@/components/dashboard/extensions/amc-contracts/job-reviews-page";
-import { NoPageAccess } from "@/components/dashboard/snagging/no-page-access";
+import { JobReviewsPage } from "@/components/amc/contracts/job-reviews-page";
+import { NoPageAccess } from "@/components/snagging/no-page-access";
 import { canSeeAmcPage } from "@/lib/server/amc/page-access";
 import { ResourceType } from "@/types/types";
 

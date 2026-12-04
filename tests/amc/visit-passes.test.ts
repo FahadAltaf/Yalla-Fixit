@@ -160,7 +160,7 @@ test("confirmation: a new day asks the client again; a confirmed visit is not as
   assert.match(server, /if \(v\.client_confirmation === "confirmed"\) throw new ContractError\("The client already confirmed this visit\.", 409\)/);
   assert.match(server, /\.\.\.confirmationAfterNewDay\(v, reschedule \? "rescheduled" : null\)/);
   assert.match(read("lib/server/amc/ppm.ts"), /\.\.\.confirmationAfterNewDay\(v, reschedule \? "rescheduled" : null\)/);
-  const ui = read("components/dashboard/extensions/amc-contracts/visit-sections.tsx");
+  const ui = read("components/amc/contracts/visit-sections.tsx");
   assert.doesNotMatch(ui, /Ask to confirm can go now/);
   assert.match(ui, /confirmed \? "None needed: the client confirmed"/);
 });

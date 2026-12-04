@@ -79,12 +79,12 @@ test("an estimate: refused, in FSM, or not there", () => {
 });
 
 test("the page: on the AMC menu for the named accounts only, and the old address lands on its Services tab", () => {
-  const menu = read("components/dashboard-layout/menu-items.tsx");
+  const menu = read("components/layout/menu-items.tsx");
   assert.match(menu, /title: "FSM mapping",\s*url: "\/extensions\/amc-contracts\/fsm",[\s\S]{0,120}canSee: \(user: User\) => canSeeFsmMapping\(user\.email\)/);
   assert.match(read("app/(dashboard)/extensions/amc-contracts/fsm/page.tsx"), /canSeeFsmMappingPage\(\)/);
   assert.match(read("app/(dashboard)/extensions/amc-contracts/fsm-services/page.tsx"), /redirect\("\/extensions\/amc-contracts\/fsm\?tab=services"\)/);
   /* The contract's "Mapping" link only for those who can open it. */
-  assert.match(read("components/dashboard/extensions/amc-contracts/contract-fsm.tsx"), /showMappingLink \?/);
+  assert.match(read("components/amc/contracts/contract-fsm.tsx"), /showMappingLink \?/);
 
   const route = read("app/api/amc-fsm/route.ts");
   assert.equal(route.match(/if \(!canSeeFsmMapping\(gate\.email\)\)/g)?.length, 2);

@@ -5,24 +5,24 @@ import path from "node:path";
 
 import { siteVisitMissing } from "@/lib/amc/site-visit-address";
 import { ALWAYS_COVERED_SERVICE_IDS, coveredFirst, withAlwaysCovered } from "@/lib/amc/covered-services";
-import { SUSPENDED_SERVICE_IDS, getAmcSettingsDefaults, servicesForProperty } from "@/components/dashboard/extensions/amc/amc-settings";
+import { SUSPENDED_SERVICE_IDS, getAmcSettingsDefaults, servicesForProperty } from "@/components/amc/amc-settings";
 
 /* 1 Dec 2026: the list before the team starts creating contracts. */
 
 const read = (file: string) => readFileSync(path.join(process.cwd(), file), "utf8");
 
 test("1. the Client ID is optional on the proposal", () => {
-  assert.match(read("components/dashboard/extensions/amc/amc-types.ts"), /customerId: z\.string\(\)\.trim\(\)\.max\(60\)\.default\(""\)/);
+  assert.match(read("components/amc/amc-types.ts"), /customerId: z\.string\(\)\.trim\(\)\.max\(60\)\.default\(""\)/);
 });
 
 test("2. no built-up or plot area on an AMC property, and a site visit never waits for one", () => {
   assert.deepEqual(siteVisitMissing({ unit_label: "Unit 1", building_name: "Tower", property_type: "apartment", bedrooms: 2, built_up_area_sqft: null }), []);
-  assert.match(read("components/dashboard/extensions/amc-contracts/address-dialog.tsx"), /\n\s+hideAreas\n/);
+  assert.match(read("components/amc/contracts/address-dialog.tsx"), /\n\s+hideAreas\n/);
 });
 
 test("3. any end date: only an end before the start is refused; activation keeps a period that is not whole months", () => {
   assert.match(read("app/api/amc-submissions/approval/route.ts"), /dates\.customer\.endDate <= dates\.customer\.startDate/);
-  assert.doesNotMatch(read("components/dashboard/extensions/amc/index.tsx"), /The term is at least/);
+  assert.doesNotMatch(read("components/amc/index.tsx"), /The term is at least/);
   assert.match(read("lib/server/amc/contract-lifecycle.ts"), /any other\s+period keeps its length in days/);
 });
 
@@ -34,7 +34,7 @@ test("5. proposals are priced as typed: no rate card, no reason", () => {
 });
 
 test("6. no preferred months or days on the proposal", () => {
-  assert.match(read("components/dashboard/extensions/amc/components/service-scope-button.tsx"), /\n\s+hidePlanning\n/);
+  assert.match(read("components/amc/components/service-scope-button.tsx"), /\n\s+hidePlanning\n/);
 });
 
 test("7. hotline and call outs: always in, free, first on the contract", () => {
@@ -42,7 +42,7 @@ test("7. hotline and call outs: always in, free, first on the contract", () => {
   const rows = withAlwaysCovered([{ serviceId: "ac-ppm", included: true, units: 2, frequency: 4, basePrice: 100 }, { serviceId: "emergency", included: false, units: 1, frequency: 1 }]);
   assert.deepEqual(rows.map((r) => [r.serviceId, r.included, (r as { free?: boolean }).free ?? false]), [["ac-ppm", true, false], ["emergency", true, true], ["helpdesk", true, true], ["non-emergency", true, true]]);
   assert.deepEqual(coveredFirst(rows).map((r) => r.serviceId), ["emergency", "helpdesk", "non-emergency", "ac-ppm"]);
-  assert.match(read("components/dashboard/extensions/amc/amc-pricing.ts"), /isAlwaysCovered\(service\.id\) \? "Covered"/);
+  assert.match(read("components/amc/amc-pricing.ts"), /isAlwaysCovered\(service\.id\) \? "Covered"/);
 });
 
 test("8. fire and life safety, gas detection, manpower and pool switched off; pest control kept; AC renamed", () => {
@@ -55,23 +55,23 @@ test("8. fire and life safety, gas detection, manpower and pool switched off; pe
 });
 
 test("10. the contract before approval, as a PDF marked Draft", () => {
-  assert.match(read("components/dashboard/extensions/amc/amc-preview-dialog.tsx"), /Draft contract \(PDF\)/);
-  assert.match(read("components/dashboard/extensions/amc/amc-pdf-utils.tsx"), /if \(watermark\) drawWatermark\(pdf, watermark, PAGE_W_MM, PAGE_H_MM\)/);
-  assert.match(read("components/dashboard/extensions/amc/use-amc-actions.tsx"), /draft \? "DRAFT" : undefined/);
+  assert.match(read("components/amc/amc-preview-dialog.tsx"), /Draft contract \(PDF\)/);
+  assert.match(read("components/amc/amc-pdf-utils.tsx"), /if \(watermark\) drawWatermark\(pdf, watermark, PAGE_W_MM, PAGE_H_MM\)/);
+  assert.match(read("components/amc/use-amc-actions.tsx"), /draft \? "DRAFT" : undefined/);
 });
 
 test("10. the draft follows the document that is open: the proposal's on the proposal, the contract's on the contract", () => {
-  const dialog = read("components/dashboard/extensions/amc/amc-preview-dialog.tsx");
+  const dialog = read("components/amc/amc-preview-dialog.tsx");
   assert.match(dialog, /!contractAvailable && shown === "proposal" \? \(\s*<DropdownMenuItem onClick=\{\(\) => onDownload\("proposal", "pdf", true\)\}>/);
   assert.match(dialog, /!contractAvailable && shown === "contract" \? \(\s*<DropdownMenuItem onClick=\{\(\) => onDownload\("contract", "pdf", true\)\}>/);
   /* No final contract file before approval, and the contract can be opened to read. */
   assert.match(dialog, /const finalFiles = shown === "proposal" \|\| contractAvailable;/);
   assert.doesNotMatch(dialog, /contractAvailable \? documentType : "proposal"/);
-  assert.match(read("components/dashboard/extensions/amc/index.tsx"), /"Preview contract" : "Preview draft contract"/);
+  assert.match(read("components/amc/index.tsx"), /"Preview contract" : "Preview draft contract"/);
 });
 
 test("the wording list leaves out a call-out clause the contract prints as a scope section", () => {
-  const wording = read("components/dashboard/extensions/amc/components/proposal-wording.tsx");
+  const wording = read("components/amc/components/proposal-wording.tsx");
   assert.match(wording, /CALL_OUT_SCOPE\[clause\.role\] && scoped\.has\(CALL_OUT_SCOPE\[clause\.role\]\)\) continue;/);
 });
 
@@ -104,21 +104,21 @@ test("12. a renumbered visit's FSM work order and appointment take the new numbe
 test("Find technicians never picks anyone; each crew editor opens on the booked crew", () => {
   /* 2 Dec 2026, the user: "everywhere we dont have to auto select technician when we search". */
   for (const file of ["visit-sections.tsx", "call-out-sections.tsx", "additional-work-sections.tsx", "raise-additional-work-dialog.tsx", "visit-board-dialogs.tsx"]) {
-    const src = read(`components/dashboard/extensions/amc-contracts/${file}`);
+    const src = read(`components/amc/contracts/${file}`);
     assert.doesNotMatch(src, /set(Picked|Crew|Selected)\([^)]*suggested\.technicianIds/, file);
     assert.doesNotMatch(src, /keepOrSuggest/, file);
   }
-  assert.match(read("components/dashboard/extensions/amc-contracts/visit-board-dialogs.tsx"), /setSelected\(query\.keep\);/);
+  assert.match(read("components/amc/contracts/visit-board-dialogs.tsx"), /setSelected\(query\.keep\);/);
   /* "when we edit crew and technician already select so we have to show them" */
-  assert.match(read("components/dashboard/extensions/amc-contracts/visit-sections.tsx"), /setOverride\(v\.assignmentNote \?\? ""\)/);
-  assert.match(read("components/dashboard/extensions/amc-contracts/call-out-sections.tsx"), /if \(open\) setPicked\(c\.technicianIds\)/);
-  assert.match(read("components/dashboard/extensions/amc-contracts/additional-work-sections.tsx"), /setOverride\(slot\.assignmentNote \?\? ""\)/);
-  assert.match(read("components/dashboard/extensions/amc-contracts/visit-board-dialogs.tsx"), /setSelected\(visits\.length === 1 \? visits\[0\]\.technicianIds : \[\]\)/);
+  assert.match(read("components/amc/contracts/visit-sections.tsx"), /setOverride\(v\.assignmentNote \?\? ""\)/);
+  assert.match(read("components/amc/contracts/call-out-sections.tsx"), /if \(open\) setPicked\(c\.technicianIds\)/);
+  assert.match(read("components/amc/contracts/additional-work-sections.tsx"), /setOverride\(slot\.assignmentNote \?\? ""\)/);
+  assert.match(read("components/amc/contracts/visit-board-dialogs.tsx"), /setSelected\(visits\.length === 1 \? visits\[0\]\.technicianIds : \[\]\)/);
   /* Two action dialogs side by side no longer share key 0. */
-  assert.match(read("components/dashboard/extensions/amc-contracts/call-out-shared.tsx"), /<ActionFormDialog key=\{`\$\{instance\}-\$\{state\.key\}`\}/);
+  assert.match(read("components/amc/contracts/call-out-shared.tsx"), /<ActionFormDialog key=\{`\$\{instance\}-\$\{state\.key\}`\}/);
   /* The FSM work order number beside the job's own in the header. */
-  assert.match(read("components/dashboard/extensions/amc-contracts/visit-page.tsx"), /<FsmWorkOrderBadge kind=\{kind\} id=\{id\}/);
-  assert.match(read("components/dashboard/extensions/amc-contracts/additional-work-page.tsx"), /<FsmWorkOrderBadge kind="additional_work"/);
+  assert.match(read("components/amc/contracts/visit-page.tsx"), /<FsmWorkOrderBadge kind=\{kind\} id=\{id\}/);
+  assert.match(read("components/amc/contracts/additional-work-page.tsx"), /<FsmWorkOrderBadge kind="additional_work"/);
 });
 
 test("FSM: a cancel carries its note; an unmapped call out is never put under an unrelated emergency service", () => {
@@ -140,5 +140,5 @@ test("FSM completion puts the crew's arrival and completion on its time sheets; 
   assert.match(log, /`\/Service_Appointments\/\$\{encodeURIComponent\(appointmentId\)\}\/Time_Sheets`/);
   /* By id in the body: FSM refuses a PUT to /Time_Sheets/{id}. */
   assert.match(log, /fsmFetch\(token, "\/Time_Sheets", \{ method: "PUT"/);
-  assert.doesNotMatch(read("components/dashboard/extensions/amc-contracts/send-options.tsx"), /Copied to your clipboard\. Paste it/);
+  assert.doesNotMatch(read("components/amc/contracts/send-options.tsx"), /Copied to your clipboard\. Paste it/);
 });

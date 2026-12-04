@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import React from "react";
 
 import { checkRouteAccess } from "@/components/auth/check-route-access";
-import { getNavData } from "@/components/dashboard-layout/menu-items";
+import { getNavData } from "@/components/layout/menu-items";
 import { User } from "@/types/types";
 import { useAuth } from "@/context/AuthContext";
 import Loader from "@/components/ui/loader";

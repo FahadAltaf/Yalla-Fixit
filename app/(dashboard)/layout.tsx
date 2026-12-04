@@ -1,5 +1,5 @@
 import CheckUserRole from "@/components/auth/check-user-role";
-import DashboardLayout from "@/components/dashboard-layout";
+import DashboardLayout from "@/components/layout";
 
 export default async function Layout({
   children,

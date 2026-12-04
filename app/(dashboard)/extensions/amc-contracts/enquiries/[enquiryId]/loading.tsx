@@ -1,4 +1,4 @@
-import { JobDetailSkeleton } from "@/components/dashboard/snagging/route-skeletons";
+import { JobDetailSkeleton } from "@/components/snagging/route-skeletons";
 
 /** One enquiry while it loads: the way back and Refresh, then the tabs. */
 export default function EnquiryLoading() {

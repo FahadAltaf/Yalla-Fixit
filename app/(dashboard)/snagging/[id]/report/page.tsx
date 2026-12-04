@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 
-import { ReportView } from "@/components/dashboard/snagging/report-view";
+import { ReportView } from "@/components/snagging/report-view";
 
 const baseUrl = process.env.NEXT_PUBLIC_APP_URL ?? "";
 

@@ -1,5 +1,5 @@
 import { MenuSection, User } from "@/types/types";
-import { getNavData } from "@/components/dashboard-layout/menu-items";
+import { getNavData } from "@/components/layout/menu-items";
 
 export const checkRoutePermission = async (
   user: User | null,

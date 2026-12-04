@@ -11,7 +11,7 @@ import {
   type AmcNotificationFacts,
   type AmcNotificationSettings,
 } from "@/lib/amc/notifications";
-import { canApproveAmc } from "@/components/dashboard/extensions/amc/amc-settings";
+import { canApproveAmc } from "@/components/amc/amc-settings";
 import { clientEmailHtml, escapeEmailHtml } from "@/lib/email-brand";
 import { recordAmcAudit } from "@/lib/server/amc/audit";
 import { readAmcSettings } from "@/lib/server/amc/settings";

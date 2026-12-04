@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
-import ComplianceOverviewDashboard from "@/components/dashboard/compliance/overview-dashboard";
-import { NoPageAccess } from "@/components/dashboard/snagging/no-page-access";
+import ComplianceOverviewDashboard from "@/components/compliance/overview-dashboard";
+import { NoPageAccess } from "@/components/snagging/no-page-access";
 import { canSeeCompliancePage } from "@/lib/server/compliance/access";
 import { LIST_ROSTER_MAX_AGE_MS, refreshRosterIfOlderThan } from "@/lib/server/compliance/roster";
 

@@ -35,7 +35,7 @@ Where the code goes:
 | What | Folder |
 | --- | --- |
 | Pages and API routes | `app/` |
-| React components | `components/` |
+| React components | `components/<feature>/` (see below) |
 | Calls from the browser to the API | `modules/<feature>/` |
 | Server logic, shared rules and helpers | `lib/` (`lib/server/` for server only) |
 | React hooks / contexts | `hooks/`, `context/` |
@@ -43,3 +43,23 @@ Where the code goes:
 | Tests | `tests/` |
 | Hand-run tools (never deployed) | `scripts/` |
 | Notes, plans, SQL for the user to run | `docs/` |
+
+## components/
+
+One folder per feature, matching the menu (reorganised 4 Dec 2026):
+
+```
+components/
+  amc/               AMC proposals, configuration, documents, shared AMC parts
+    contracts/       contracts, visits, call outs, payments, renewals, ...
+  snagging/          snagging jobs, quotations, catalogue, reports
+  scheduling/  compliance/  workforce/  finance/  reports/  reporting/
+  clients/  todos/  notifications/  home/  quotations/  work-orders/
+  users/  roles/  permissions/  settings/  auth/
+  layout/            sidebar, header, menu
+  shared/            parts used by several features (kaizen cards and states, client document shell)
+  data-table/        the generic table, pager and toolbar pieces
+  ui/                shadcn/ui primitives
+```
+
+A feature's own table columns and toolbars live in `components/<feature>/table/`.

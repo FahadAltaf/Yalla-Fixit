@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
-import RemindersAdmin from "@/components/dashboard/compliance/reminders-admin";
-import { NoPageAccess } from "@/components/dashboard/snagging/no-page-access";
+import RemindersAdmin from "@/components/compliance/reminders-admin";
+import { NoPageAccess } from "@/components/snagging/no-page-access";
 import { canSeeCompliancePage } from "@/lib/server/compliance/access";
 
 export const metadata: Metadata = {

@@ -1,4 +1,4 @@
-import { VisitSkeleton } from "@/components/dashboard/snagging/route-skeletons";
+import { VisitSkeleton } from "@/components/snagging/route-skeletons";
 
 /** A return visit while it loads. */
 export default function VisitLoading() {

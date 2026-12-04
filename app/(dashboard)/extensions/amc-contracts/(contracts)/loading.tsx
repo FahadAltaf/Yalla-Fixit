@@ -1,4 +1,4 @@
-import { TablePageSkeleton } from "@/components/dashboard/snagging/route-skeletons";
+import { TablePageSkeleton } from "@/components/snagging/route-skeletons";
 
 /** The contracts table while the page loads: heading, then the table card. */
 export default function AmcContractsLoading() {

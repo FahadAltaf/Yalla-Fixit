@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 
-import { UtilizationPage } from "@/components/dashboard/reports/utilization-page";
+import { UtilizationPage } from "@/components/reports/utilization-page";
 
 export const metadata: Metadata = {
   title: "Utilization | Reports",

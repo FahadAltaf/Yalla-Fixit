@@ -1,9 +1,9 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 
-import { FsmMappingPage } from "@/components/dashboard/extensions/amc-contracts/fsm-mapping-page";
-import { TablePageSkeleton } from "@/components/dashboard/snagging/route-skeletons";
-import { NoPageAccess } from "@/components/dashboard/snagging/no-page-access";
+import { FsmMappingPage } from "@/components/amc/contracts/fsm-mapping-page";
+import { TablePageSkeleton } from "@/components/snagging/route-skeletons";
+import { NoPageAccess } from "@/components/snagging/no-page-access";
 import { canSeeFsmMappingPage } from "@/lib/server/amc/page-access";
 
 export const metadata: Metadata = {

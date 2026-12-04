@@ -11,7 +11,7 @@ import { amcRest as executeRESTBackend } from "@/lib/amc/http-cache";
 import type {
   AmcSettings,
   AmcSettingsOverrides,
-} from "@/components/dashboard/extensions/amc/amc-settings";
+} from "@/components/amc/amc-settings";
 
 export interface AmcSettingsHistoryItem {
   id: number;

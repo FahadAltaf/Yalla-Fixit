@@ -7,8 +7,8 @@ import {
   type ReportDenial,
 } from "@/lib/server/snagging/report-link";
 import { loadReportTask } from "@/lib/server/snagging/report-task";
-import { ClientReportView } from "@/components/report/client-report-view";
-import { AMC_BRAND_IMAGES } from "@/components/dashboard/extensions/amc/templates/amc-doc/amc-doc-theme";
+import { ClientReportView } from "@/components/snagging/client-report-view";
+import { AMC_BRAND_IMAGES } from "@/components/amc/templates/amc-doc/amc-doc-theme";
 
 /**
  * The client's report, at a secure link (FR-7.04, FR-7.05).

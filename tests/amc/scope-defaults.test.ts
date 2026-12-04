@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { AMC_SCOPE_LIBRARY } from "@/components/dashboard/extensions/amc/amc-scope-library";
+import { AMC_SCOPE_LIBRARY } from "@/components/amc/amc-scope-library";
 import { effectiveExclusions, libraryEntry, standardExclusions, standardFrequency, standardUnit } from "@/lib/amc/scope-defaults";
 
 test("the library gives every one of its 33 services exclusions, a unit and a default frequency", () => {

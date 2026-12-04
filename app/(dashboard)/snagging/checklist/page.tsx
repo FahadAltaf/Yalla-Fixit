@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 
-import ChecklistAdmin from "@/components/dashboard/snagging/checklist-admin";
+import ChecklistAdmin from "@/components/snagging/checklist-admin";
 
 const baseUrl = process.env.NEXT_PUBLIC_APP_URL ?? "";
 const title = "Checklist library | Property Care";

@@ -25,7 +25,7 @@ test("undo: early termination only, applied, by an approver, before it takes eff
   assert.ok(server.includes("`Not owed: the contract ends ${effectiveOn} (early termination)`"));
   assert.match(server, /termination_effective_on: null/);
   assert.match(server, /fitAllowancesToEnd\(admin, contractId, contract\.startDate, contract\.endDate\)/);
-  const panel = read("components/dashboard/extensions/amc-contracts/contract-amendments-panel.tsx");
+  const panel = read("components/amc/contracts/contract-amendments-panel.tsx");
   assert.match(panel, /Undo termination/);
   assert.match(panel, /title: "Undone"/);
 });
@@ -42,20 +42,20 @@ test("change: notice, end date, refund and reason, with why it changed; ended ag
   assert.match(server, /await undoTermination\(admin, contractId, row, config\);\s+const effectiveOn = terminationEffective\(action\.noticeOn/);
   assert.match(server, /await applyAmendment\(admin, contractId, row, actor, config\)\.catch/);
   assert.match(server, /eventType: "amendment_changed_early_termination"/);
-  const panel = read("components/dashboard/extensions/amc-contracts/contract-amendments-panel.tsx");
+  const panel = read("components/amc/contracts/contract-amendments-panel.tsx");
   assert.match(panel, /Change the early termination/);
   assert.match(panel, /title: "Changed", what: describeChange\(c\)/);
 });
 
 test("the schedule impact: called off from the termination date, as applying does; a visit can be moved earlier", () => {
-  const impact = read("components/dashboard/extensions/amc-contracts/termination-impact.tsx");
+  const impact = read("components/amc/contracts/termination-impact.tsx");
   assert.match(impact, /v\.windowStart >= effectiveOn/, "the rule cancelVisitsFrom uses (window_start >= the date)");
   assert.match(read("lib/server/amc/renewals.ts"), /\.gte\("window_start", from\)/);
   assert.match(impact, /isLeadTimeWarning/);
   /* Noted, not made: the moves run when the dialog is saved (30 Nov 2026, the user). */
   assert.match(impact, /export async function applyPendingMoves/);
   assert.doesNotMatch(impact, /visitsService|amendmentAction/, "the box itself moves nothing");
-  const panel = read("components/dashboard/extensions/amc-contracts/contract-amendments-panel.tsx");
+  const panel = read("components/amc/contracts/contract-amendments-panel.tsx");
   assert.equal(panel.match(/<TerminationImpact\s/g)?.length, 2, "in the request and in Change");
 });
 
@@ -70,11 +70,11 @@ test("in Change, a visit the termination called off can be moved before its end;
   assert.match(server, /performBoardAction\(\s*admin,\s*\{ action: "move"/);
   assert.match(server, /status: "cancelled", status_reason: reason/);
   assert.match(read("app/api/amc-contracts/[id]/amendments/[amendmentId]/route.ts"), /parsed\.data\.action === "move_visit"\) await syncAmcScheduleEntries/);
-  assert.match(read("components/dashboard/extensions/amc-contracts/contract-amendments-panel.tsx"), /action: "move_visit"/);
+  assert.match(read("components/amc/contracts/contract-amendments-panel.tsx"), /action: "move_visit"/);
 });
 
 test("moves are made only on save: request moves first with the board, Change moves after the new dates stand", () => {
-  const panel = read("components/dashboard/extensions/amc-contracts/contract-amendments-panel.tsx");
+  const panel = read("components/amc/contracts/contract-amendments-panel.tsx");
   assert.match(panel, /applyPendingMoves\(\s*moves,\s*\(visitId, date, insideLeadTime\) => visitsService\.boardAction\(\{ action: "move"/);
   assert.match(panel, /applyPendingMoves\(\s*validMoves,\s*\(visitId, date, insideLeadTime\) => renewalsService\.amendmentAction\(contractId, amendment\.id, \{ action: "move_visit"/);
   assert.match(panel, /Moving visits alone needs no reason/);
@@ -83,10 +83,10 @@ test("moves are made only on save: request moves first with the board, Change mo
 });
 
 test("the refund breakdown: shown only once the reason is ticked, worked out with the function applying uses", () => {
-  const box = read("components/dashboard/extensions/amc-contracts/refund-breakdown.tsx");
+  const box = read("components/amc/contracts/refund-breakdown.tsx");
   assert.match(box, /if \(!basis \|\| !effectiveOn \|\| !accepted\) return null;/);
   assert.match(box, /proRataRefund\(/);
   assert.match(read("app/api/amc-contracts/[id]/amendments/route.ts"), /refundBasis: await refundBasis\(gate\.admin, id\)/);
-  const panel = read("components/dashboard/extensions/amc-contracts/contract-amendments-panel.tsx");
+  const panel = read("components/amc/contracts/contract-amendments-panel.tsx");
   assert.equal(panel.match(/<RefundBreakdown /g)?.length, 3, "approve, change and the approver's request");
 });

@@ -1,4 +1,4 @@
-import { TablePageSkeleton } from "@/components/dashboard/snagging/route-skeletons";
+import { TablePageSkeleton } from "@/components/snagging/route-skeletons";
 
 /** The enquiries table while the page loads: its heading, filters and rows. */
 export default function EnquiriesLoading() {

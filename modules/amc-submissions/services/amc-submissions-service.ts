@@ -14,7 +14,7 @@ import type {
   AmcSubmissionListResponse,
   AmcPendingApprovalsResponse,
   AmcHistoryEvent,
-} from "@/components/dashboard/extensions/amc/amc-types";
+} from "@/components/amc/amc-types";
 
 export interface AmcSubmissionInput {
   /* No status: transitions belong to amcSubmissionsService.decide. */
