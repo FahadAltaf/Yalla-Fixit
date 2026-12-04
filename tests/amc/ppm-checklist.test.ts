@@ -5,12 +5,14 @@ import path from "node:path";
 
 import {
   checklistActionSchema,
+  checklistRows,
   checklistProblems,
   lineItems,
   matchItem,
   movedOrder,
   parseChecklistPaste,
   proves,
+  rowSaveActions,
   servicesToCopy,
   visitChecklist,
   type ChecklistItem,
@@ -219,4 +221,42 @@ test("the job sheet, photos, phone and report are wired to the checklist", () =>
   assert.match(read("components/amc/configuration/amc-configuration-page.tsx"), /<PpmChecklistTemplates \/>/);
   /* The contract's list is changed by whoever changes its schedule. */
   assert.match(read("app/api/amc-contracts/[id]/checklists/route.ts"), /requireManagedContract\(gate, id, "write"\)/);
+});
+
+test("the contract's list: the same item on several services is one row, tagged with them", () => {
+  const list = [
+    item(1, "ac", "Check the isolator"),
+    item(2, "electrical", "check the isolator ", { photoRequired: false }),
+    item(3, "ac", "Clean the filters"),
+    item(4, "plumbing", "Check the isolator"),
+  ];
+  const rows = checklistRows(["ac", "electrical", "plumbing"], list);
+  assert.deepEqual(rows.map((r) => [r.label, r.serviceIds, r.allServices, r.photoRequired]), [
+    ["Check the isolator", ["ac", "electrical", "plumbing"], true, true],
+    ["Clean the filters", ["ac"], false, true],
+  ]);
+  assert.equal(checklistRows(["ac"], [item(5, "ac", "X", { category: "Indoor" }), item(6, "ac", "X")]).length, 2, "a different group is another row");
+});
+
+test("saving a row: kept services updated, dropped ones removed, new ones added; all services is one add each", () => {
+  const value = { label: "Check the isolator", category: null, photoRequired: true };
+  assert.deepEqual(rowSaveActions(null, ["ac", "plumbing"], value), [
+    { action: "add", serviceId: "ac", ...value },
+    { action: "add", serviceId: "plumbing", ...value },
+  ]);
+  const row = { items: [item(1, "ac", "Check the isolator"), item(2, "electrical", "Check the isolator")] };
+  assert.deepEqual(rowSaveActions(row, ["ac", "plumbing"], value), [
+    { action: "update", id: ID(1), ...value },
+    { action: "remove", id: ID(2) },
+    { action: "add", serviceId: "plumbing", ...value },
+  ]);
+  for (const a of rowSaveActions(row, ["ac"], value)) assert.ok(checklistActionSchema.safeParse(a).success, "the route accepts every change");
+});
+
+test("the contract's tab is one list: no paste, no reordering", () => {
+  const editor = read("components/amc/contracts/ppm-checklist-editor.tsx");
+  const contract = editor.slice(editor.indexOf("export function ContractChecklists"));
+  assert.doesNotMatch(contract, /PasteDialog|Paste a list/);
+  assert.doesNotMatch(editor, /action: "move"|ArrowUp|ArrowDown/);
+  assert.match(contract, /All services/);
 });

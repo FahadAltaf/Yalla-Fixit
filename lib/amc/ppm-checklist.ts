@@ -214,6 +214,67 @@ export const checklistActionSchema = z.discriminatedUnion("action", [
 ]);
 export type ChecklistAction = z.infer<typeof checklistActionSchema>;
 
+/*
+  A contract's Checklists tab shows one list for all its services (4 Dec
+  2026, the user): an item is still kept per service, because each visit's
+  job sheet takes the items of its own services, but the same item on
+  several services is one row, tagged with them ("All services" when it is
+  on every one).
+*/
+
+/** One row of the contract's list: the same item (wording and group) on one or more services. */
+export interface ChecklistRow {
+  key: string;
+  label: string;
+  category: string | null;
+  photoRequired: boolean;
+  items: ChecklistItem[];
+  serviceIds: string[];
+  /** On every service of the contract. */
+  allServices: boolean;
+}
+
+const rowKey = (i: Pick<ChecklistItem, "label" | "category">) => `${i.label.trim().toLowerCase()}|${(i.category ?? "").trim().toLowerCase()}`;
+
+/** The rows of a contract's list, from its items (active or removed ones, as given), in the services' order. */
+export function checklistRows(serviceIds: readonly string[], items: readonly ChecklistItem[]): ChecklistRow[] {
+  const rank = (id: string) => (serviceIds.indexOf(id) < 0 ? serviceIds.length : serviceIds.indexOf(id));
+  const sorted = [...items].sort((a, b) => rank(a.serviceId) - rank(b.serviceId) || byOrder(a, b));
+  const rows = new Map<string, ChecklistRow>();
+  for (const item of sorted) {
+    const key = rowKey(item);
+    const row = rows.get(key) ?? { key, label: item.label, category: item.category, photoRequired: false, items: [], serviceIds: [], allServices: false };
+    row.items.push(item);
+    if (!row.serviceIds.includes(item.serviceId)) row.serviceIds.push(item.serviceId);
+    row.photoRequired ||= item.photoRequired;
+    rows.set(key, row);
+  }
+  const all = new Set(serviceIds);
+  return [...rows.values()].map((r) => ({ ...r, allServices: all.size > 0 && [...all].every((id) => r.serviceIds.includes(id)) }));
+}
+
+/**
+ * The changes that save a row: its items on the services kept are updated,
+ * those on services taken off are removed, and services added get the item.
+ * A new row (no items yet) is one add per service.
+ */
+export function rowSaveActions(
+  row: Pick<ChecklistRow, "items"> | null,
+  serviceIds: readonly string[],
+  value: { label: string; category: string | null; photoRequired: boolean },
+): ChecklistAction[] {
+  const items = row?.items ?? [];
+  const target = new Set(serviceIds);
+  const actions: ChecklistAction[] = [];
+  for (const item of items) {
+    actions.push(target.has(item.serviceId) ? { action: "update", id: item.id, ...value } : { action: "remove", id: item.id });
+  }
+  for (const id of serviceIds) {
+    if (!items.some((i) => i.serviceId === id)) actions.push({ action: "add", serviceId: id, ...value });
+  }
+  return actions;
+}
+
 /** The new order after moving one item up or down among its service's items. */
 export function movedOrder(items: readonly ChecklistItem[], id: string, direction: "up" | "down"): Array<{ id: string; sortOrder: number }> {
   const item = items.find((i) => i.id === id);
